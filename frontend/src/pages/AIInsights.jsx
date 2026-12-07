@@ -99,8 +99,8 @@ function AIInsights({ userRole = '' }) {
           <div className="ai-insight-grid">
             <Card title="Student Performance Risk" status={insights.performanceRisk.status}>
               <p>{insights.performanceRisk.message}</p>
-              {insights.performanceRisk.overall_average != null && <p><b>Overall published average:</b> {insights.performanceRisk.overall_average}%</p>}
-              {insights.performanceRisk.latest_exam_average != null && <p><b>Latest exam average:</b> {insights.performanceRisk.latest_exam_average}%</p>}
+              {insights.performanceRisk.overall_grade_point != null && <p><b>Overall grade point:</b> {insights.performanceRisk.overall_average}%</p>}
+              {insights.performanceRisk.latest_exam_grade_point != null && <p><b>Latest exam grade point:</b> {insights.performanceRisk.latest_exam_average}%</p>}
             </Card>
             <Card title="Attendance Anomaly Detection" status={insights.attendanceAnomaly.status}>
               <p>{insights.attendanceAnomaly.message}</p>
@@ -109,9 +109,9 @@ function AIInsights({ userRole = '' }) {
             </Card>
             <Card title="Automatic Progress Report" status={insights.progressReport.status}>
               <p>{insights.progressReport.summary}</p>
-              <p><b>Recommendation:</b> {insights.progressReport.recommendation}</p>
-              {insights.progressReport.strongest_subjects?.length > 0 && <p><b>Stronger subjects:</b> {insights.progressReport.strongest_subjects.map(x => x.subject_name).join(', ')}</p>}
-              {insights.progressReport.subjects_needing_support?.length > 0 && <p><b>Needs support:</b> {insights.progressReport.subjects_needing_support.map(x => x.subject_name).join(', ')}</p>}
+              <p><b>Recommendation:</b> {insights.progressReport.recommendation}</p>\n              {insights.progressReport.subject_averages?.length > 0 && <p><b>Subject average marks:</b> {insights.progressReport.subject_averages.map(x => x.subject_name + ' (' + x.average_marks + ')').join(', ')}</p>}
+              {
+              {
             </Card>
           </div>
         </>
