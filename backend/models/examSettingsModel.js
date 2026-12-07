@@ -1,0 +1,167 @@
+const db = require("../config/db");
+
+const getExamSettings = async (examId, subjectId) => {
+    const [subjectRows] = await db.query(
+        "SELECT * FROM exam_subject_settings WHERE exam_id = ? AND subject_id = ?",
+        [examId, subjectId]
+    );
+    const [componentRows] = await db.query(
+        "SELECT * FROM exam_mark_components WHERE exam_id = ? AND subject_id = ? ORDER BY sort_order, component_id",
+        [examId, subjectId]
+    );
+    const [gradeRows] = await db.query(
+        "SELECT * FROM exam_grade_scales WHERE exam_id = ? ORDER BY min_percentage DESC",
+        [examId]
+    );
+    return {
+        subject: subjectRows[0] || null,
+        components: componentRows,
+        grade_scales: gradeRows
+    };
+};
+
+const saveExamSettings = async (examId, settings) => {
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        await connection.query(
+            `INSERT INTO exam_subject_settings (exam_id, subject_id, max_marks, pass_marks)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE max_marks = VALUES(max_marks), pass_marks = VALUES(pass_marks)`,
+            [examId, settings.subject_id, settings.max_marks, settings.pass_marks]
+        );
+
+        for (const [index, component] of settings.components.entries()) {
+            await connection.query(
+                `INSERT INTO exam_mark_components
+                 (exam_id, subject_id, component_name, max_marks, sort_order)
+                 VALUES (?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE max_marks = VALUES(max_marks), sort_order = VALUES(sort_order)`,
+                [examId, settings.subject_id, component.component_name.trim(), component.max_marks, component.sort_order ?? index]
+            );
+        }
+
+        for (const [index, grade] of (settings.grade_scales || []).entries()) {
+            await connection.query(
+                `INSERT INTO exam_grade_scales
+                 (exam_id, grade_label, min_percentage, max_percentage, grade_point, remarks, sort_order)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE min_percentage = VALUES(min_percentage),
+                 max_percentage = VALUES(max_percentage), grade_point = VALUES(grade_point),
+                 remarks = VALUES(remarks), sort_order = VALUES(sort_order)`,
+                [examId, grade.grade_label.trim(), grade.min_percentage, grade.max_percentage,
+                    grade.grade_point, grade.remarks || null, grade.sort_order ?? index]
+            );
+        }
+        await connection.commit();
+        return getExamSettings(examId, settings.subject_id);
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+};
+
+const saveMarksBatch = async ({ examId, subjectId, entries }) => {
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [settingsRows] = await connection.query(
+            "SELECT max_marks, pass_marks FROM exam_subject_settings WHERE exam_id = ? AND subject_id = ?",
+            [examId, subjectId]
+        );
+        if (!settingsRows.length) throw new Error("Configure maximum and pass marks before entering marks.");
+        const setting = settingsRows[0];
+
+        const [components] = await connection.query(
+            "SELECT component_id, component_name, max_marks FROM exam_mark_components WHERE exam_id = ? AND subject_id = ? ORDER BY sort_order, component_id",
+            [examId, subjectId]
+        );
+        if (!components.length) throw new Error("Configure at least one mark component before entering marks.");
+
+        const [grades] = await connection.query(
+            "SELECT grade_label, min_percentage, max_percentage, grade_point FROM exam_grade_scales WHERE exam_id = ? ORDER BY min_percentage DESC",
+            [examId]
+        );
+
+        const componentMap = new Map(components.map(item => [Number(item.component_id), item]));
+        for (const entry of entries) {
+            if (!Number.isInteger(Number(entry.student_id)) || Number(entry.student_id) <= 0) {
+                throw new Error("Invalid student ID in marks payload.");
+            }
+            if (!Array.isArray(entry.components) || entry.components.length !== components.length) {
+                throw new Error("Enter marks for every configured component. Blank marks are not allowed.");
+            }
+
+            let total = 0;
+            const seen = new Set();
+            for (const mark of entry.components) {
+                const componentId = Number(mark.component_id);
+                const component = componentMap.get(componentId);
+                if (!component || seen.has(componentId)) throw new Error("Invalid or duplicate mark component.");
+                if (mark.marks === "" || mark.marks === null || mark.marks === undefined ||
+                    !Number.isFinite(Number(mark.marks)) || Number(mark.marks) < 0) {
+                    throw new Error("Every component mark must be a valid non-negative number.");
+                }
+                if (Number(mark.marks) > Number(component.max_marks)) {
+                    throw new Error(`${component.component_name} marks exceed its maximum of ${component.max_marks}.`);
+                }
+                seen.add(componentId);
+                total += Number(mark.marks);
+            }
+            if (total > Number(setting.max_marks)) throw new Error("Total marks exceed the configured subject maximum.");
+
+            const [studentRows] = await connection.query(
+                "SELECT student_id FROM students WHERE student_id = ? AND class_id = (SELECT class_id FROM exams WHERE exam_id = ?)",
+                [entry.student_id, examId]
+            );
+            if (!studentRows.length) throw new Error(`Student ${entry.student_id} does not belong to this exam's class.`);
+
+            const percentage = total / Number(setting.max_marks) * 100;
+            let grade = "F";
+            let gradePoint = 0;
+            if (total >= Number(setting.pass_marks)) {
+                const matched = grades.find(item =>
+                    percentage >= Number(item.min_percentage) &&
+                    percentage <= Number(item.max_percentage)
+                );
+                if (matched) {
+                    grade = matched.grade_label;
+                    gradePoint = Number(matched.grade_point);
+                }
+            }
+
+            await connection.query(
+                `INSERT INTO results (exam_id, student_id, subject_id, marks, grade, grade_point, remarks)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE marks = VALUES(marks), grade = VALUES(grade),
+                 grade_point = VALUES(grade_point), remarks = VALUES(remarks)`,
+                [examId, entry.student_id, subjectId, total, grade, gradePoint,
+                    total < Number(setting.pass_marks) ? "Fail" : "Pass"]
+            );
+            const [resultRows] = await connection.query(
+                "SELECT result_id FROM results WHERE exam_id = ? AND student_id = ? AND subject_id = ?",
+                [examId, entry.student_id, subjectId]
+            );
+            const resultId = resultRows[0].result_id;
+            for (const mark of entry.components) {
+                await connection.query(
+                    `INSERT INTO result_component_marks (result_id, component_id, marks)
+                     VALUES (?, ?, ?)
+                     ON DUPLICATE KEY UPDATE marks = VALUES(marks)`,
+                    [resultId, Number(mark.component_id), Number(mark.marks)]
+                );
+            }
+        }
+        await connection.commit();
+        return { saved: entries.length };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+};
+
+module.exports = { getExamSettings, saveExamSettings, saveMarksBatch };
