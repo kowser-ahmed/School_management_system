@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { calculateExamGrade } = require("../utils/examGradeCalculator");
 
 const getExamSettings = async (examId, subjectId) => {
     const [subjectRows] = await db.query(
@@ -149,19 +150,9 @@ const saveMarksBatch = async ({ examId, subjectId, entries }) => {
             );
             if (!studentRows.length) throw new Error(`Student ${entry.student_id} does not belong to this exam's class.`);
 
-            const percentage = total / Number(setting.max_marks) * 100;
-            let grade = "F";
-            let gradePoint = 0;
-            if (total >= Number(setting.pass_marks)) {
-                const matched = grades.find(item =>
-                    percentage >= Number(item.min_percentage) &&
-                    percentage <= Number(item.max_percentage)
-                );
-                if (matched) {
-                    grade = matched.grade_label;
-                    gradePoint = Number(matched.grade_point);
-                }
-            }
+            const calculated = calculateExamGrade(total, setting.max_marks, setting.pass_marks, grades);
+            const grade = calculated.grade;
+            const gradePoint = calculated.gradePoint;
 
             await connection.query(
                 `INSERT INTO results (exam_id, student_id, subject_id, marks, grade, grade_point, remarks)
