@@ -40,56 +40,76 @@ async function getMetrics(studentId) {
   const total = attendanceRows.length;
   const present = attendanceRows.filter(x => ["present","late"].includes(x.status)).length;
   const attendancePct = total ? Number((present/total*100).toFixed(1)) : null;
+
   const examMap = new Map();
   for (const row of resultRows) {
-    if (!examMap.has(row.exam_id)) examMap.set(row.exam_id,{exam_name:row.exam_name,start_date:row.start_date,marks:[]});
+    if (!examMap.has(row.exam_id)) examMap.set(row.exam_id,{exam_name:row.exam_name,start_date:row.start_date,marks:[],gradePoints:[]});
     examMap.get(row.exam_id).marks.push(Number(row.marks));
+    if (row.grade_point !== null && row.grade_point !== undefined) examMap.get(row.exam_id).gradePoints.push(Number(row.grade_point));
   }
-  const exams = [...examMap.values()].map(e=>({...e,average:Number((e.marks.reduce((a,b)=>a+b,0)/e.marks.length).toFixed(1))}));
+  const exams = [...examMap.values()].map(e=>({
+    ...e,
+    averageMarks:Number((e.marks.reduce((a,b)=>a+b,0)/e.marks.length).toFixed(2)),
+    averageGradePoint:e.gradePoints.length?Number((e.gradePoints.reduce((a,b)=>a+b,0)/e.gradePoints.length).toFixed(2)):null
+  }));
   const allMarks = resultRows.map(x=>Number(x.marks));
-  const overall = allMarks.length ? Number((allMarks.reduce((a,b)=>a+b,0)/allMarks.length).toFixed(1)) : null;
+  const overallMarks = allMarks.length?Number((allMarks.reduce((a,b)=>a+b,0)/allMarks.length).toFixed(2)):null;
+  const allGradePoints=resultRows.filter(x=>x.grade_point!==null&&x.grade_point!==undefined).map(x=>Number(x.grade_point));
+  const overallGradePoint=allGradePoints.length?Number((allGradePoints.reduce((a,b)=>a+b,0)/allGradePoints.length).toFixed(2)):null;
+
   let performanceRisk;
-  if (overall===null || attendancePct===null || exams.length<2) {
-    performanceRisk={status:"insufficient_data",message:"At least two published exams and recorded attendance are needed for a meaningful performance risk indicator."};
+  if (overallGradePoint===null || attendancePct===null || exams.filter(x=>x.averageGradePoint!==null).length<2) {
+    performanceRisk={status:"insufficient_data",message:"At least two published exams with grade points and recorded attendance are needed for a meaningful performance risk indicator. Raw marks alone are not treated as percentages because the database does not store maximum marks."};
   } else {
-    const decline=exams[1].average-exams[0].average;
-    const high=overall<40 || attendancePct<60 || decline>=20;
-    const medium=!high && (overall<60 || attendancePct<75 || decline>=10);
-    performanceRisk={status:high?"high":medium?"medium":"low",overall_average:overall,latest_exam_average:exams[0].average,previous_exam_average:exams[1].average,attendance_percentage:attendancePct,message:high?"Available academic or attendance indicators suggest this student may need prompt support.":medium?"Some indicators show a possible risk. Monitor progress and provide support.":"Current published results and attendance do not show a strong risk signal."};
+    const gpExams=exams.filter(x=>x.averageGradePoint!==null);
+    const decline=gpExams[1].averageGradePoint-gpExams[0].averageGradePoint;
+    const high=overallGradePoint<2 || attendancePct<60 || decline>=1.5;
+    const medium=!high && (overallGradePoint<3 || attendancePct<75 || decline>=0.75);
+    performanceRisk={status:high?"high":medium?"medium":"low",overall_grade_point:overallGradePoint,latest_exam_grade_point:gpExams[0].averageGradePoint,previous_exam_grade_point:gpExams[1].averageGradePoint,attendance_percentage:attendancePct,message:high?"Available grade-point or attendance indicators suggest this student may need prompt support.":medium?"Some indicators show a possible risk. Monitor progress and provide support.":"Current published grade points and attendance do not show a strong risk signal."};
   }
+
   let attendanceAnomaly;
-  if (total<10) attendanceAnomaly={status:"insufficient_data",message:"At least 10 attendance records are needed to check attendance patterns."};
+  if(total<10) attendanceAnomaly={status:"insufficient_data",message:"At least 10 attendance records are needed to check attendance patterns."};
   else {
     const recent=attendanceRows.slice(0,Math.min(5,total)), earlier=attendanceRows.slice(recent.length);
     const rate=xs=>xs.length?xs.filter(x=>["present","late"].includes(x.status)).length/xs.length*100:null;
     const recentRate=rate(recent), earlierRate=rate(earlier);
-    const consecutive=attendanceRows.slice(0,3).length===3 && attendanceRows.slice(0,3).every(x=>x.status==="absent");
-    const drop=earlier.length>=5 && earlierRate!==null && earlierRate-recentRate>=30;
+    const consecutive=attendanceRows.slice(0,3).length===3&&attendanceRows.slice(0,3).every(x=>x.status==="absent");
+    const drop=earlier.length>=5&&earlierRate!==null&&earlierRate-recentRate>=30;
     attendanceAnomaly={status:consecutive||drop?"anomaly":"normal",recent_attendance:Number(recentRate.toFixed(1)),previous_attendance:earlierRate===null?null:Number(earlierRate.toFixed(1)),message:consecutive?"Three most recent recorded school days are marked absent.":drop?"Recent attendance is at least 30 percentage points below the earlier recorded pattern.":"No unusual attendance drop was found in available records."};
   }
-  const subjectsMap=new Map();
-  for(const row of resultRows){if(!subjectsMap.has(row.subject_name))subjectsMap.set(row.subject_name,[]);subjectsMap.get(row.subject_name).push(Number(row.marks));}
-  const subjects=[...subjectsMap.entries()].map(([subject_name,marks])=>({subject_name,average:Number((marks.reduce((a,b)=>a+b,0)/marks.length).toFixed(1))})).sort((a,b)=>b.average-a.average);
-  const enough=resultRows.length>0 && attendancePct!==null;
-  const progressReport={status:enough?"available":"insufficient_data",overall_average:overall,attendance_percentage:attendancePct,strongest_subjects:subjects.filter(x=>x.average>=60).slice(0,3),subjects_needing_support:subjects.filter(x=>x.average<60).slice(-3).reverse(),summary:!enough?"There are not enough published result and attendance records to generate a complete progress summary.":`Published result average is ${overall}%. Recorded attendance is ${attendancePct}%. Subject-wise results are available for ${subjects.length} subject(s).`,recommendation:!enough?"Add published exam results and attendance records to generate this report.":(overall<60||attendancePct<75)?"Arrange teacher follow-up, review weaker subjects, and monitor attendance regularly.":"Maintain the current study routine and continue monitoring progress."};
+
+  const subjectMap=new Map();
+  for(const row of resultRows){if(!subjectMap.has(row.subject_name))subjectMap.set(row.subject_name,[]);subjectMap.get(row.subject_name).push(Number(row.marks));}
+  const subjects=[...subjectMap.entries()].map(([subject_name,marks])=>({subject_name,average_marks:Number((marks.reduce((a,b)=>a+b,0)/marks.length).toFixed(2))})).sort((a,b)=>b.average_marks-a.average_marks);
+  const enough=resultRows.length>0&&attendancePct!==null;
+  const progressReport={
+    status:enough?"available":"insufficient_data",
+    average_marks:overallMarks,
+    average_grade_point:overallGradePoint,
+    attendance_percentage:attendancePct,
+    subject_averages:subjects,
+    summary:!enough?"There are not enough published result and attendance records to generate a complete progress summary.":`Average recorded marks are ${overallMarks} (not converted to a percentage because maximum marks are not stored). Recorded attendance is ${attendancePct}%.`,
+    recommendation:!enough?"Add published exam results and attendance records to generate this report.":(overallGradePoint!==null&&overallGradePoint<3||attendancePct<75)?"Arrange teacher follow-up and monitor attendance and subject-wise progress.":"Maintain the current study routine and continue monitoring progress."
+  };
   return {attendance:{total_records:total,attendance_percentage:attendancePct},performanceRisk,attendanceAnomaly,progressReport};
 }
 
 async function getInsights(req,res){
-  try { const student=await resolveStudent(req); const data=await getMetrics(student.student_id); data.progressReport.student_name=student.full_name; return res.json({success:true,student,generated_at:new Date().toISOString(),data}); }
+  try{const student=await resolveStudent(req);const data=await getMetrics(student.student_id);data.progressReport.student_name=student.full_name;return res.json({success:true,student,generated_at:new Date().toISOString(),data});}
   catch(e){console.error("AI insights error:",e.message);return res.status(e.status||500).json({success:false,message:e.status?e.message:"Unable to generate insights from current database records."});}
 }
 async function chat(req,res){
-  try {
+  try{
     const message=String(req.body?.message||"").trim();
     if(!message||message.length>500)return res.status(400).json({success:false,message:"Message must be between 1 and 500 characters."});
-    const student=await resolveStudent(req); const m=await getMetrics(student.student_id); const q=message.toLowerCase(); let answer;
-    if(/attendance|absent|present|late/.test(q)) answer=m.attendance.attendance_percentage===null?"There are no recorded attendance entries for this student yet.":student.full_name+"'s recorded attendance is "+m.attendance.attendance_percentage+"% based on "+m.attendance.total_records+" entries. "+m.attendanceAnomaly.message;
-    else if(/result|mark|grade|exam|performance/.test(q)) answer=m.performanceRisk.status==="insufficient_data"?m.performanceRisk.message:"Published exam average: "+m.performanceRisk.overall_average+"%. Latest exam average: "+m.performanceRisk.latest_exam_average+"%. Performance risk indicator: "+m.performanceRisk.status+". "+m.performanceRisk.message;
-    else if(/report|progress|weak|strong|subject/.test(q)) answer=m.progressReport.summary+" "+m.progressReport.recommendation;
-    else if(/hello|hi|hey/.test(q)) answer="Hello! I can answer questions about "+student.full_name+"'s recorded attendance, published results, and progress.";
+    const student=await resolveStudent(req);const m=await getMetrics(student.student_id);const q=message.toLowerCase();let answer;
+    if(/attendance|absent|present|late/.test(q))answer=m.attendance.attendance_percentage===null?"There are no recorded attendance entries for this student yet.":student.full_name+"'s recorded attendance is "+m.attendance.attendance_percentage+"% based on "+m.attendance.total_records+" entries. "+m.attendanceAnomaly.message;
+    else if(/result|mark|grade|exam|performance/.test(q))answer=m.performanceRisk.status==="insufficient_data"?m.performanceRisk.message:"Average grade point: "+m.performanceRisk.overall_grade_point+". Latest exam grade point: "+m.performanceRisk.latest_exam_grade_point+". Risk indicator: "+m.performanceRisk.status+". "+m.performanceRisk.message;
+    else if(/report|progress|subject/.test(q))answer=m.progressReport.summary+" "+m.progressReport.recommendation;
+    else if(/hello|hi|hey/.test(q))answer="Hello! I can answer questions about "+student.full_name+"'s recorded attendance, published results, and progress.";
     else answer="I can answer questions about this student's attendance, published exam results, and progress report.";
     return res.json({success:true,student:{student_id:student.student_id,full_name:student.full_name},answer,based_on:"Live school database records"});
-  } catch(e){console.error("AI chatbot error:",e.message);return res.status(e.status||500).json({success:false,message:e.status?e.message:"Unable to answer from current database records."});}
+  }catch(e){console.error("AI chatbot error:",e.message);return res.status(e.status||500).json({success:false,message:e.status?e.message:"Unable to answer from current database records."});}
 }
 module.exports={getInsights,chat};
