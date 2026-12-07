@@ -167,10 +167,12 @@ const updateExamSchedule = async (req, res) => {
         const {
             exam_id,
             subject_id,
+            section_id,
             exam_date,
             start_time,
             end_time,
-            room
+            room,
+            room_number
         } = req.body;
 
         if (
@@ -203,11 +205,12 @@ const updateExamSchedule = async (req, res) => {
             scheduleId,
             {
                 exam_id: Number(exam_id),
+                section_id: section_id ? Number(section_id) : null,
                 subject_id: Number(subject_id),
                 exam_date,
                 start_time: start_time || null,
                 end_time: end_time || null,
-                room: room || null
+                room: room || room_number || null
             }
         );
 
