@@ -7,7 +7,7 @@ This branch adds four database-backed academic assistance features. Smart SMS is
 1. **Student performance risk indicator** — uses published exam grade points and attendance. It reports insufficient data if two published exams with grade points are not available. It does not treat raw marks as percentages because the current schema has no maximum-marks field.
 2. **Attendance anomaly detection** — examines actual recorded attendance history, and requires at least 10 records before reporting a pattern.
 3. **Automatic progress report** — summarizes published raw marks, subject averages, and recorded attendance.
-4. **Academic chatbot** — answers supported attendance, result, and progress questions using the selected student's live records.
+4. **Academic chatbot** — answers attendance, result, progress, fee, and class-routine questions using the selected student's live records (fee details are limited to admin, parent, and student roles).
 
 The current implementation is an explainable rule-based baseline, not a trained or validated machine-learning model. No demo dataset is used by these endpoints.
 
