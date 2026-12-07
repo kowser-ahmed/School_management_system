@@ -20,6 +20,7 @@ import ResultPublication from './pages/ResultPublication'
 import StudentResult from './pages/StudentResult'
 import StudentAttendance from './pages/StudentAttendance'
 import Accounts from './pages/Accounts'
+import GeneralAccounts from './pages/GeneralAccounts'
 import TeacherAssignment from './pages/TeacherAssignment'
 import Results from './pages/Results'
 import Leave from './pages/Leave'
@@ -28,10 +29,7 @@ import Holidays from './pages/Holidays'
 import Routine from './pages/Routine'
 import Admission from './pages/Admission'
 import InstituteSettings from './pages/InstituteSettings'
-
-import InstituteSettings from './pages/InstituteSettings'
 import Accessories from './pages/Accessories'
-
 
 // ================= MENU CONFIGURATION =================
 
@@ -1032,7 +1030,7 @@ function App() {
 
         ) : activeMenu === "Accessories" ? (
 
-          <Accessories user={user} />  
+          <Accessories user={user} />
 
         ) : activeMenu === 'Change Password' ? (
 
