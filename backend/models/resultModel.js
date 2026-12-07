@@ -61,8 +61,22 @@ const getResultsByExamId = async (examId) => {
          ORDER BY s.roll_number ASC`,
         [examId]
     );
-
-    return rows;
+    if (!rows.length) return rows;
+    const ids = rows.map(row => row.result_id);
+    const placeholders = ids.map(() => "?").join(",");
+    const [componentMarks] = await db.query(
+        `SELECT rcm.result_id, rcm.component_id, rcm.marks, emc.component_name
+         FROM result_component_marks rcm
+         JOIN exam_mark_components emc ON emc.component_id = rcm.component_id
+         WHERE rcm.result_id IN (${placeholders})`,
+        ids
+    );
+    const byResult = new Map();
+    for (const item of componentMarks) {
+        if (!byResult.has(item.result_id)) byResult.set(item.result_id, []);
+        byResult.get(item.result_id).push(item);
+    }
+    return rows.map(row => ({ ...row, components: byResult.get(row.result_id) || [] }));
 };
 
 // Create result
