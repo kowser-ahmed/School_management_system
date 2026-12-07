@@ -41,6 +41,24 @@ const saveExamSettings = async (examId, settings) => {
             );
         }
 
+        const [existingComponents] = await connection.query(
+            "SELECT component_id, component_name FROM exam_mark_components WHERE exam_id = ? AND subject_id = ?",
+            [examId, settings.subject_id]
+        );
+        const submittedNames = new Set(settings.components.map(item => item.component_name.trim().toLowerCase()));
+        for (const existing of existingComponents) {
+            if (!submittedNames.has(existing.component_name.toLowerCase())) {
+                const [usedRows] = await connection.query(
+                    "SELECT COUNT(*) AS used_count FROM result_component_marks WHERE component_id = ?",
+                    [existing.component_id]
+                );
+                if (Number(usedRows[0].used_count) > 0) {
+                    throw new Error(`Cannot remove ${existing.component_name}: marks have already been recorded. Keep the component to preserve existing results.`);
+                }
+                await connection.query("DELETE FROM exam_mark_components WHERE component_id = ?", [existing.component_id]);
+            }
+        }
+
         for (const [index, grade] of (settings.grade_scales || []).entries()) {
             await connection.query(
                 `INSERT INTO exam_grade_scales
@@ -52,6 +70,19 @@ const saveExamSettings = async (examId, settings) => {
                 [examId, grade.grade_label.trim(), grade.min_percentage, grade.max_percentage,
                     grade.grade_point, grade.remarks || null, grade.sort_order ?? index]
             );
+        }
+        const submittedGrades = new Set((settings.grade_scales || []).map(item => item.grade_label.trim()));
+        const [existingGrades] = await connection.query(
+            "SELECT grade_label FROM exam_grade_scales WHERE exam_id = ?",
+            [examId]
+        );
+        for (const existing of existingGrades) {
+            if (!submittedGrades.has(existing.grade_label)) {
+                await connection.query(
+                    "DELETE FROM exam_grade_scales WHERE exam_id = ? AND grade_label = ?",
+                    [examId, existing.grade_label]
+                );
+            }
         }
         await connection.commit();
         return getExamSettings(examId, settings.subject_id);
