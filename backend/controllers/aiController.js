@@ -107,8 +107,23 @@ async function chat(req,res){
     if(/attendance|absent|present|late/.test(q))answer=m.attendance.attendance_percentage===null?"There are no recorded attendance entries for this student yet.":student.full_name+"'s recorded attendance is "+m.attendance.attendance_percentage+"% based on "+m.attendance.total_records+" entries. "+m.attendanceAnomaly.message;
     else if(/result|mark|grade|exam|performance/.test(q))answer=m.performanceRisk.status==="insufficient_data"?m.performanceRisk.message:"Average grade point: "+m.performanceRisk.overall_grade_point+". Latest exam grade point: "+m.performanceRisk.latest_exam_grade_point+". Risk indicator: "+m.performanceRisk.status+". "+m.performanceRisk.message;
     else if(/report|progress|subject/.test(q))answer=m.progressReport.summary+" "+m.progressReport.recommendation;
-    else if(/\b(hello|hi|hey)\b/.test(q))answer="Hello! I can answer questions about "+student.full_name+"'s recorded attendance, published results, and progress.";
-    else answer="I can answer questions about this student's attendance, published exam results, and progress report.";
+    else if(/fee|payment|due|tuition/.test(q)){
+      if(!["admin","parent","student"].includes(String(req.user.role).toLowerCase())) answer="Fee information is not available through the teacher chatbot.";
+      else {
+        const [fees]=await db.query("SELECT fs.fee_name,sf.due_amount,sf.paid_amount,sf.status,sf.due_date FROM student_fees sf INNER JOIN fee_structure fs ON fs.fee_id=sf.fee_id WHERE sf.student_id=? ORDER BY sf.due_date DESC LIMIT 20",[student.student_id]);
+        if(!fees.length) answer="No fee records were found for "+student.full_name+".";
+        else {
+          const outstanding=fees.reduce((sum,row)=>sum+Math.max(0,Number(row.due_amount)-Number(row.paid_amount)),0);
+          answer=student.full_name+"'s fee records show "+fees.length+" item(s), with total outstanding balance "+outstanding.toFixed(2)+". "+fees.slice(0,5).map(row=>row.fee_name+": "+row.status+" (due "+Math.max(0,Number(row.due_amount)-Number(row.paid_amount)).toFixed(2)+")").join("; ");
+        }
+      }
+    }
+    else if(/routine|timetable|class schedule|schedule/.test(q)){
+      const [routine]=await db.query("SELECT r.day_of_week,r.start_time,r.end_time,r.room,sub.subject_name,t.full_name AS teacher_name FROM routines r INNER JOIN subjects sub ON sub.subject_id=r.subject_id LEFT JOIN teachers t ON t.teacher_id=r.teacher_id WHERE r.class_id=? AND (r.section_id=? OR r.section_id IS NULL) ORDER BY FIELD(r.day_of_week,'Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'),r.start_time LIMIT 40",[student.class_id,student.section_id]);
+      answer=routine.length?routine.map(row=>row.day_of_week+" "+String(row.start_time).slice(0,5)+"-"+String(row.end_time).slice(0,5)+": "+row.subject_name+(row.teacher_name?" with "+row.teacher_name:"")+(row.room?" (Room "+row.room+")":"")).join("; "):"No class routine records were found for this student's class and section.";
+    }
+    else if(/\b(hello|hi|hey)\b/.test(q))answer="Hello! I can answer questions about "+student.full_name+"'s attendance, published results, progress, fees, and class routine.";
+    else answer="I can answer questions about this student's attendance, published exam results, progress, fee records, and class routine.";
     return res.json({success:true,student:{student_id:student.student_id,full_name:student.full_name},answer,based_on:"Live school database records"});
   }catch(e){console.error("AI chatbot error:",e.message);return res.status(e.status||500).json({success:false,message:e.status?e.message:"Unable to answer from current database records."});}
 }
