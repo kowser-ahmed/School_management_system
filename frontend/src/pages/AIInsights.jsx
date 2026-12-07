@@ -5,8 +5,8 @@ import './AIInsights.css'
 function AIInsights({ userRole = '' }) {
   const role = String(userRole).toLowerCase()
   const [studentId, setStudentId] = useState('')
-  const [message, setMessage] = useState('')
   const [chatInput, setChatInput] = useState('')
+  const [chatAnswer, setChatAnswer] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -37,27 +37,31 @@ function AIInsights({ userRole = '' }) {
     event.preventDefault()
     if (!chatInput.trim()) return
     setChatLoading(true)
-    setMessage('')
+    setChatAnswer('')
     try {
       const response = await API.post('/ai/chat', {
         message: chatInput,
         ...(canSelectStudent && studentId ? { student_id: Number(studentId) } : {})
       })
-      setMessage(response.data.answer)
+      setChatAnswer(response.data.answer)
     } catch (err) {
-      setMessage(err.response?.data?.message || 'Chatbot could not answer right now.')
+      setChatAnswer(err.response?.data?.message || 'Chatbot could not answer right now.')
     } finally {
       setChatLoading(false)
     }
   }
 
   const statusLabel = (status) => ({
-    low: 'Low risk', medium: 'Medium risk', high: 'High risk',
-    normal: 'No anomaly detected', anomaly: 'Anomaly detected',
-    insufficient_data: 'Insufficient data', available: 'Available'
+    low: 'Low risk',
+    medium: 'Medium risk',
+    high: 'High risk',
+    normal: 'No anomaly detected',
+    anomaly: 'Anomaly detected',
+    insufficient_data: 'Insufficient data',
+    available: 'Available'
   }[status] || status || 'Not available')
 
-  const Card = ({ title, status, children }) => (
+  const InsightCard = ({ title, status, children }) => (
     <section className="ai-insight-card">
       <div className="ai-insight-card-head">
         <h3>{title}</h3>
@@ -74,13 +78,21 @@ function AIInsights({ userRole = '' }) {
           <h2>AI Student Insights</h2>
           <p>Analysis based on actual school attendance and published exam records.</p>
         </div>
-        <button onClick={loadInsights} disabled={loading}>{loading ? 'Refreshing...' : 'Refresh analysis'}</button>
+        <button onClick={loadInsights} disabled={loading}>
+          {loading ? 'Refreshing...' : 'Refresh analysis'}
+        </button>
       </div>
 
       {canSelectStudent && (
-        <form className="ai-student-select" onSubmit={(e) => { e.preventDefault(); loadInsights() }}>
+        <form className="ai-student-select" onSubmit={(event) => { event.preventDefault(); loadInsights() }}>
           <label htmlFor="ai-student-id">Student ID</label>
-          <input id="ai-student-id" value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="Enter student ID" required />
+          <input
+            id="ai-student-id"
+            value={studentId}
+            onChange={(event) => setStudentId(event.target.value)}
+            placeholder="Enter student ID"
+            required
+          />
           <button type="submit" disabled={loading}>Load student</button>
         </form>
       )}
@@ -97,22 +109,41 @@ function AIInsights({ userRole = '' }) {
           </div>
 
           <div className="ai-insight-grid">
-            <Card title="Student Performance Risk" status={insights.performanceRisk.status}>
+            <InsightCard title="Student Performance Risk" status={insights.performanceRisk.status}>
               <p>{insights.performanceRisk.message}</p>
-              {insights.performanceRisk.overall_grade_point != null && <p><b>Overall grade point:</b> {insights.performanceRisk.overall_average}%</p>}
-              {insights.performanceRisk.latest_exam_grade_point != null && <p><b>Latest exam grade point:</b> {insights.performanceRisk.latest_exam_average}%</p>}
-            </Card>
-            <Card title="Attendance Anomaly Detection" status={insights.attendanceAnomaly.status}>
+              {insights.performanceRisk.overall_grade_point != null && (
+                <p><b>Overall grade point:</b> {insights.performanceRisk.overall_grade_point}</p>
+              )}
+              {insights.performanceRisk.latest_exam_grade_point != null && (
+                <p><b>Latest exam grade point:</b> {insights.performanceRisk.latest_exam_grade_point}</p>
+              )}
+            </InsightCard>
+
+            <InsightCard title="Attendance Anomaly Detection" status={insights.attendanceAnomaly.status}>
               <p>{insights.attendanceAnomaly.message}</p>
-              <p><b>Recorded attendance:</b> {insights.attendance.attendance_percentage == null ? 'No records' : insights.attendance.attendance_percentage + '%'}</p>
-              {insights.attendanceAnomaly.recent_attendance != null && <p><b>Recent attendance:</b> {insights.attendanceAnomaly.recent_attendance}%</p>}
-            </Card>
-            <Card title="Automatic Progress Report" status={insights.progressReport.status}>
+              <p>
+                <b>Recorded attendance:</b>{' '}
+                {insights.attendance.attendance_percentage == null
+                  ? 'No records'
+                  : insights.attendance.attendance_percentage + '%'}
+              </p>
+              {insights.attendanceAnomaly.recent_attendance != null && (
+                <p><b>Recent attendance:</b> {insights.attendanceAnomaly.recent_attendance}%</p>
+              )}
+            </InsightCard>
+
+            <InsightCard title="Automatic Progress Report" status={insights.progressReport.status}>
               <p>{insights.progressReport.summary}</p>
-              <p><b>Recommendation:</b> {insights.progressReport.recommendation}</p>\n              {insights.progressReport.subject_averages?.length > 0 && <p><b>Subject average marks:</b> {insights.progressReport.subject_averages.map(x => x.subject_name + ' (' + x.average_marks + ')').join(', ')}</p>}
-              {
-              {
-            </Card>
+              <p><b>Recommendation:</b> {insights.progressReport.recommendation}</p>
+              {insights.progressReport.subject_averages?.length > 0 && (
+                <p>
+                  <b>Subject average marks:</b>{' '}
+                  {insights.progressReport.subject_averages
+                    .map((item) => item.subject_name + ' (' + item.average_marks + ')')
+                    .join(', ')}
+                </p>
+              )}
+            </InsightCard>
           </div>
         </>
       )}
@@ -121,13 +152,23 @@ function AIInsights({ userRole = '' }) {
         <h3>School Academic Assistant</h3>
         <p>Ask about the selected student's attendance, published results, or progress report.</p>
         <form onSubmit={askChatbot}>
-          <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="e.g. What is the attendance percentage?" maxLength={500} />
-          <button type="submit" disabled={chatLoading || !chatInput.trim()}>{chatLoading ? 'Thinking...' : 'Ask'}</button>
+          <input
+            value={chatInput}
+            onChange={(event) => setChatInput(event.target.value)}
+            placeholder="e.g. What is the attendance percentage?"
+            maxLength={500}
+          />
+          <button type="submit" disabled={chatLoading || !chatInput.trim()}>
+            {chatLoading ? 'Thinking...' : 'Ask'}
+          </button>
         </form>
-        {message && <div className="ai-chat-answer">{message}</div>}
+        {chatAnswer && <div className="ai-chat-answer">{chatAnswer}</div>}
       </section>
 
-      <p className="ai-disclaimer">These are transparent rule-based indicators, not a clinically or statistically validated machine-learning prediction. Results are limited to records currently available in the school database.</p>
+      <p className="ai-disclaimer">
+        These are transparent rule-based indicators, not a validated machine-learning prediction.
+        Results are limited to records currently available in the school database.
+      </p>
     </div>
   )
 }
