@@ -150,7 +150,7 @@ function AIInsights({ userRole = '' }) {
 
       <section className="ai-chat-card">
         <h3>School Academic Assistant</h3>
-        <p>Ask about the selected student's attendance, published results, or progress report.</p>
+        <p>Ask about attendance, published results, progress, fees, or class routine for the selected student.</p>
         <form onSubmit={askChatbot}>
           <input
             value={chatInput}
