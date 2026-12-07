@@ -6,6 +6,8 @@ const getAllExamSchedules = async () => {
         `SELECT
             es.schedule_id,
             es.exam_id,
+            es.section_id,
+            sec.section_name,
             e.exam_name,
             e.class_id,
             c.class_name,
@@ -14,10 +16,12 @@ const getAllExamSchedules = async () => {
             es.exam_date,
             es.start_time,
             es.end_time,
-            es.room
+            es.room,
+            es.room AS room_number
         FROM exam_schedule es
         JOIN exams e ON es.exam_id = e.exam_id
         JOIN classes c ON e.class_id = c.class_id
+        LEFT JOIN sections sec ON es.section_id = sec.section_id
         JOIN subjects s ON es.subject_id = s.subject_id
         ORDER BY es.exam_date ASC`
     );
@@ -51,10 +55,11 @@ const getSchedulesByExamId = async (examId) => {
 const createExamSchedule = async (scheduleData) => {
     const [result] = await db.query(
         `INSERT INTO exam_schedule
-        (exam_id, subject_id, exam_date, start_time, end_time, room)
-        VALUES (?, ?, ?, ?, ?, ?)`,
+        (exam_id, section_id, subject_id, exam_date, start_time, end_time, room)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
             scheduleData.exam_id,
+            scheduleData.section_id || null,
             scheduleData.subject_id,
             scheduleData.exam_date,
             scheduleData.start_time,
@@ -71,6 +76,7 @@ const updateExamSchedule = async (scheduleId, scheduleData) => {
     const [result] = await db.query(
         `UPDATE exam_schedule
          SET exam_id = ?,
+             section_id = ?,
              subject_id = ?,
              exam_date = ?,
              start_time = ?,
@@ -79,6 +85,7 @@ const updateExamSchedule = async (scheduleId, scheduleData) => {
          WHERE schedule_id = ?`,
         [
             scheduleData.exam_id,
+            scheduleData.section_id || null,
             scheduleData.subject_id,
             scheduleData.exam_date,
             scheduleData.start_time,
