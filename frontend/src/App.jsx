@@ -30,6 +30,7 @@ import Admission from './pages/Admission'
 
 import InstituteSettings from './pages/InstituteSettings'
 import Accessories from './pages/Accessories'
+import AIInsights from './pages/AIInsights'
 
 
 // ================= MENU CONFIGURATION =================
@@ -40,6 +41,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
         { name: 'Teachers', icon: '♙' },
         { name: 'Staff Management', icon: '♟' },
@@ -85,6 +87,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
         { name: 'Teachers', icon: '♙' },
         { name: 'Classes', icon: '▤' },
@@ -153,6 +156,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Results', icon: '▥' },
         { name: 'Notices', icon: '📢' },
@@ -172,6 +176,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
         { name: 'Results', icon: '▥' },
@@ -895,34 +900,24 @@ function App() {
 
                 {/* AI INSIGHTS */}
 
-                <div className="dashboard-card ai-card">
-
-                  <div className="ai-card-heading">
-
-                    <div className="ai-icon">✦</div>
-
-                    <div>
-                      <h3>AI Insights</h3>
-                      <p>Intelligent school monitoring</p>
+                {allowedMenus.includes('AI Insights') && (
+                  <div className="dashboard-card ai-card">
+                    <div className="ai-card-heading">
+                      <div className="ai-icon">✦</div>
+                      <div>
+                        <h3>AI Insights</h3>
+                        <p>Live academic analysis from school records</p>
+                      </div>
+                      <span className="ai-coming-soon">AI</span>
                     </div>
-
-                    <span className="ai-coming-soon">AI</span>
-
+                    <div className="ai-content">
+                      <div className="ai-content-icon">✧</div>
+                      <strong>Explore student insights</strong>
+                      <p>Review performance risk, attendance patterns, progress reports and ask the academic chatbot.</p>
+                      <button className="welcome-button" onClick={() => openPage('AI Insights')}>Open AI Insights →</button>
+                    </div>
                   </div>
-
-                  <div className="ai-content">
-                    <div className="ai-content-icon">✧</div>
-
-                    <strong>Smart insights are coming soon</strong>
-
-                    <p>
-                      AI-powered student performance analysis,
-                      attendance anomaly detection and progress
-                      summaries will be available here.
-                    </p>
-                  </div>
-
-                </div>
+                )}
 
               </section>
 
@@ -936,6 +931,10 @@ function App() {
             </div>
 
           )
+
+        ) : activeMenu === 'AI Insights' ? (
+
+          <AIInsights userRole={userRole} />
 
         ) : activeMenu === 'Students' ? (
 
