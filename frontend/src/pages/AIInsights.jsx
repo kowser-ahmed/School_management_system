@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import API from '../api/axios'
 import './AIInsights.css'
 
-function AIInsights() {
-  const role = (sessionStorage.getItem('role') || '').toLowerCase()
+function AIInsights({ userRole = '' }) {
+  const role = String(userRole).toLowerCase()
   const [studentId, setStudentId] = useState('')
   const [message, setMessage] = useState('')
   const [chatInput, setChatInput] = useState('')
