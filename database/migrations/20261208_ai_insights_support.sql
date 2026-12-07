@@ -1,12 +1,37 @@
--- AI insights support migration
--- Run this once against the existing school_management database.
--- Adds the attendance marker column already used by the attendance model
--- and a parent-to-student relationship table used for secure parent access.
+-- AI insights support migration (safe to run more than once).
+-- Adds the attendance marker column used by the existing attendance model
+-- and a parent-to-student relationship table for secure parent access.
 
-ALTER TABLE student_attendance
-    ADD COLUMN marked_by INT NULL,
-    ADD CONSTRAINT fk_student_attendance_marked_by
-        FOREIGN KEY (marked_by) REFERENCES users(user_id);
+DROP PROCEDURE IF EXISTS add_ai_attendance_marker;
+DELIMITER //
+CREATE PROCEDURE add_ai_attendance_marker()
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'student_attendance'
+          AND COLUMN_NAME = 'marked_by'
+    ) THEN
+        ALTER TABLE student_attendance ADD COLUMN marked_by INT NULL;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'student_attendance'
+          AND COLUMN_NAME = 'marked_by'
+          AND REFERENCED_TABLE_NAME = 'users'
+          AND REFERENCED_COLUMN_NAME = 'user_id'
+    ) THEN
+        ALTER TABLE student_attendance
+            ADD CONSTRAINT fk_student_attendance_marked_by
+            FOREIGN KEY (marked_by) REFERENCES users(user_id);
+    END IF;
+END//
+DELIMITER ;
+
+CALL add_ai_attendance_marker();
+DROP PROCEDURE IF EXISTS add_ai_attendance_marker;
 
 CREATE TABLE IF NOT EXISTS parent_students (
     id INT AUTO_INCREMENT PRIMARY KEY,
