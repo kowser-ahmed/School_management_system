@@ -107,7 +107,7 @@ async function chat(req,res){
     if(/attendance|absent|present|late/.test(q))answer=m.attendance.attendance_percentage===null?"There are no recorded attendance entries for this student yet.":student.full_name+"'s recorded attendance is "+m.attendance.attendance_percentage+"% based on "+m.attendance.total_records+" entries. "+m.attendanceAnomaly.message;
     else if(/result|mark|grade|exam|performance/.test(q))answer=m.performanceRisk.status==="insufficient_data"?m.performanceRisk.message:"Average grade point: "+m.performanceRisk.overall_grade_point+". Latest exam grade point: "+m.performanceRisk.latest_exam_grade_point+". Risk indicator: "+m.performanceRisk.status+". "+m.performanceRisk.message;
     else if(/report|progress|subject/.test(q))answer=m.progressReport.summary+" "+m.progressReport.recommendation;
-    else if(/hello|hi|hey/.test(q))answer="Hello! I can answer questions about "+student.full_name+"'s recorded attendance, published results, and progress.";
+    else if(/\b(hello|hi|hey)\b/.test(q))answer="Hello! I can answer questions about "+student.full_name+"'s recorded attendance, published results, and progress.";
     else answer="I can answer questions about this student's attendance, published exam results, and progress report.";
     return res.json({success:true,student:{student_id:student.student_id,full_name:student.full_name},answer,based_on:"Live school database records"});
   }catch(e){console.error("AI chatbot error:",e.message);return res.status(e.status||500).json({success:false,message:e.status?e.message:"Unable to answer from current database records."});}
