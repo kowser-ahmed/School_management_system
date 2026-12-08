@@ -258,7 +258,7 @@ function MarksEntry() {
         <div style={{ overflowX: 'auto' }}><table style={{ width: '100%' }}><thead><tr><th>Student</th><th>Roll</th>{components.map((item, index) => <th key={item.component_id ?? index}>{item.component_name} ({item.max_marks})</th>)}<th>Total</th></tr></thead>
           <tbody>{students.length === 0 ? <tr><td colSpan={components.length + 3}>No students loaded.</td></tr> : students.map(student => <tr key={student.student_id}>
             <td>{student.full_name}</td><td>{student.roll_number ?? '-'}</td>
-            {components.map((component, index) => {
+            {components.map((component) => {
               const key = component.component_id ?? component.component_name
               return <td key={key}><input aria-label={`${student.full_name} ${component.component_name}`} type="number" min="0" max={component.max_marks} step="0.01" value={marks[student.student_id]?.componentValues?.[key] ?? ''} onChange={e => changeMark(student.student_id, component, e.target.value)} /></td>
             })}
