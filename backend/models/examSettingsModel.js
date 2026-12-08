@@ -1,3 +1,4 @@
+// Class-scoped settings: one shared exam can carry independent configurations per assigned class.
 const db = require("../config/db");
 const { calculateExamGrade } = require("../utils/examGradeCalculator");
 
