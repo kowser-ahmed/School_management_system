@@ -45,7 +45,7 @@ function ExamSchedule() {
       ...previous,
       [name]: value,
       ...(name === 'exam_id' ? {
-        class_id: String(exams.find(item => String(item.exam_id) === value)?.class_id || ''),
+        class_id: '',
         section_id: '',
         subject_id: '',
       } : {}),
@@ -63,6 +63,7 @@ function ExamSchedule() {
       setSaving(true)
       await API.post('/exam-schedules', {
         exam_id: Number(form.exam_id),
+        class_id: Number(form.class_id),
         section_id: Number(form.section_id),
         subject_id: Number(form.subject_id),
         exam_date: form.exam_date,
@@ -100,7 +101,7 @@ function ExamSchedule() {
         <form onSubmit={submit}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
             <label>Examination<select name="exam_id" value={form.exam_id} onChange={change} required><option value="">Select Examination</option>{exams.map(item => <option key={item.exam_id} value={item.exam_id}>{item.exam_name}</option>)}</select></label>
-            <label>Class<select name="class_id" value={form.class_id} onChange={change} required disabled={!form.exam_id}><option value="">Select Class</option>{classes.filter(item => !selectedExam || String(item.class_id) === String(selectedExam.class_id)).map(item => <option key={item.class_id} value={item.class_id}>{item.class_name}</option>)}</select></label>
+            <label>Class<select name="class_id" value={form.class_id} onChange={change} required disabled={!form.exam_id}><option value="">Select Class</option>{classes.filter(item => !selectedExam || (selectedExam.class_ids || []).map(Number).includes(Number(item.class_id))).map(item => <option key={item.class_id} value={item.class_id}>{item.class_name}</option>)}</select></label>
             <label>Section<select name="section_id" value={form.section_id} onChange={change} required disabled={!form.class_id}><option value="">Select Section</option>{availableSections.map(item => <option key={item.section_id} value={item.section_id}>{item.section_name}</option>)}</select></label>
             <label>Subject<select name="subject_id" value={form.subject_id} onChange={change} required disabled={!form.class_id}><option value="">Select Subject</option>{availableSubjects.map(item => <option key={item.subject_id} value={item.subject_id}>{item.subject_name}</option>)}</select></label>
             <label>Exam Date<input type="date" name="exam_date" value={form.exam_date} onChange={change} required /></label>
