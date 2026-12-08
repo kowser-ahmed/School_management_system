@@ -67,8 +67,8 @@ function StudentResult({ userRole = 'student' }) {
 
   return (
     <div className="exam-module-page">
-      <h2>{userRole === 'parent' ? "Child's Results" : 'My Results'}</h2>
-      <p>Only published results for your linked student profile are displayed.</p>
+      <h2>{userRole === 'parent' ? "Child's Results" : userRole === 'teacher' ? "Assigned Students' Results" : 'My Results'}</h2>
+      <p>Only published results for students available to your account are displayed.</p>
       {students.length > 1 && (
         <div style={{ margin: '16px 0' }}>
           <label htmlFor="result-student">Select Student: </label>
