@@ -109,6 +109,7 @@ test("Exam & Result integration: configure settings, save, update and validate s
 
     await examSettingsModel.saveMarksBatch({
         examId: created.examId,
+        classId,
         subjectId: created.subjectId,
         sectionId: sectionOne.insertId,
         entries: [{
