@@ -325,7 +325,7 @@ const updateResult = async (req, res) => {
             });
         }
 
-        if (!(await canManageStudentSubject(req, Number(student_id), Number(subject_id)))) {
+        if (!(await canManageStudentSubject(req, Number(exam_id), Number(student_id), Number(subject_id)))) {
             return res.status(403).json({ success: false, message: "You are not assigned to this student's class and subject." });
         }
 
