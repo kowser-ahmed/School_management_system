@@ -101,7 +101,9 @@ const getResultsByExamId = async (req, res) => {
             });
         }
 
-        const results = await Result.getResultsByExamId(examId);
+        const classId = req.query.class_id ? Number(req.query.class_id) : null;
+        if (classId !== null && (!Number.isInteger(classId) || classId <= 0)) return res.status(400).json({ success: false, message: 'Invalid class ID.' });
+        const results = await Result.getResultsByExamId(examId, classId);
 
         res.status(200).json({
             success: true,
@@ -122,6 +124,7 @@ const createResult = async (req, res) => {
     try {
         const {
             exam_id,
+            class_id,
             student_id,
             subject_id,
             marks,
@@ -166,6 +169,7 @@ const createResult = async (req, res) => {
 
         const resultId = await Result.createResult({
             exam_id: Number(exam_id),
+            class_id: Number(class_id),
             student_id: Number(student_id),
             subject_id: Number(subject_id),
             marks: Number(marks),
