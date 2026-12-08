@@ -1,7 +1,15 @@
 const db = require("../config/db");
 const examSelect = `
- SELECT e.*, GROUP_CONCAT(DISTINCT ec.class_id ORDER BY ec.class_id) AS class_ids,
- GROUP_CONCAT(DISTINCT c.class_name ORDER BY c.class_name SEPARATOR ', ') AS class_names
+ SELECT e.*,
+ GROUP_CONCAT(DISTINCT ec.class_id ORDER BY ec.class_id) AS class_ids,
+ GROUP_CONCAT(DISTINCT c.class_name ORDER BY c.class_name SEPARATOR ', ') AS class_names,
+ CASE
+   WHEN COUNT(DISTINCT ec.class_id) = 0 THEN 'draft'
+   WHEN SUM(CASE WHEN ec.result_status = 'published' THEN 1 ELSE 0 END) = COUNT(DISTINCT ec.class_id) THEN 'published'
+   WHEN SUM(CASE WHEN ec.result_status = 'published' THEN 1 ELSE 0 END) > 0 THEN 'partially_published'
+   ELSE 'draft'
+ END AS result_status,
+ MAX(ec.published_at) AS published_at
  FROM exams e LEFT JOIN exam_classes ec ON ec.exam_id=e.exam_id
  LEFT JOIN classes c ON c.class_id=ec.class_id
 `;
@@ -49,6 +57,12 @@ const updateExam = async (id,data) => {
  }catch(error){await conn.rollback();throw error;}finally{conn.release();}
 };
 const deleteExam = async id => {const [r]=await db.query("DELETE FROM exams WHERE exam_id=?",[id]);return r.affectedRows;};
-const publishExamResult = async id => {const [r]=await db.query("UPDATE exams SET result_status='published',published_at=NOW() WHERE exam_id=?",[id]);return r.affectedRows;};
-const unpublishExamResult = async id => {const [r]=await db.query("UPDATE exams SET result_status='draft',published_at=NULL WHERE exam_id=?",[id]);return r.affectedRows;};
+const publishExamResult = async id => {
+ const [r]=await db.query("UPDATE exam_classes SET result_status='published', published_at=NOW() WHERE exam_id=?",[id]);
+ return r.affectedRows;
+};
+const unpublishExamResult = async id => {
+ const [r]=await db.query("UPDATE exam_classes SET result_status='draft', published_at=NULL WHERE exam_id=?",[id]);
+ return r.affectedRows;
+};
 module.exports={getAllExams,getExamById,createExam,updateExam,deleteExam,publishExamResult,unpublishExamResult};
