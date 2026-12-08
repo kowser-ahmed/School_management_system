@@ -100,7 +100,6 @@ const roleMenuGroups = {
       items: [
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
-        { name: 'Examinations', icon: '▤' },
         { name: 'Results', icon: '▥' }
       ]
     },
