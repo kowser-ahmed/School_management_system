@@ -1,4 +1,25 @@
 const Result = require("../models/resultModel");
+const db = require("../config/db");
+
+async function canViewStudentResults(req, studentId) {
+    const role = String(req.user?.role || "").toLowerCase();
+    const userId = Number(req.user?.user_id);
+    if (role === "admin") return true;
+    const [students] = await db.query("SELECT student_id, user_id, class_id, section_id, status FROM students WHERE student_id = ? LIMIT 1", [studentId]);
+    const student = students[0];
+    if (!student || student.status !== "active") return false;
+    if (role === "student") return Number(student.user_id) === userId;
+    if (role === "parent") {
+        const [links] = await db.query("SELECT 1 FROM parent_students WHERE parent_user_id = ? AND student_id = ? LIMIT 1", [userId, studentId]);
+        return links.length > 0;
+    }
+    if (role === "teacher") {
+        const [assignments] = await db.query("SELECT 1 FROM teachers t INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id WHERE t.user_id = ? AND t.status = 'active' AND ts.class_id = ? AND ts.section_id = ? LIMIT 1", [userId, student.class_id, student.section_id]);
+        return assignments.length > 0;
+    }
+    return false;
+}
+
 
 // Get all results
 const getAllResults = async (req, res) => {
@@ -66,6 +87,10 @@ const getResultsByStudentId = async (req, res) => {
                 success: false,
                 message: "Invalid student ID."
             });
+        }
+
+        if (!(await canViewStudentResults(req, studentId))) {
+            return res.status(403).json({ success: false, message: "You are not authorized to view this student's results." });
         }
 
         const results = await Result.getResultsByStudentId(studentId);
