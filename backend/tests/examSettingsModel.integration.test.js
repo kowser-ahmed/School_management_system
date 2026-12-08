@@ -2,6 +2,7 @@ const { test, after } = require("node:test");
 const assert = require("node:assert/strict");
 const db = require("../config/db");
 const examSettingsModel = require("../models/examSettingsModel");
+const examModel = require("../models/examModel");
 
 const created = {
     classIds: [],
@@ -151,6 +152,14 @@ test("Exam & Result integration: configure settings, save, update and validate s
     );
     assert.equal(sharedExamResults.length, 2, "One shared exam must hold results for both assigned classes.");
     assert.deepEqual(sharedExamResults.map(row => Number(row.class_id)).sort((a,b)=>a-b), [classId, secondClassId].sort((a,b)=>a-b));
+
+    await examModel.setClassPublication(created.examId, classId, "published");
+    const [publicationRows] = await db.query(
+        "SELECT class_id, result_status FROM exam_classes WHERE exam_id = ? ORDER BY class_id",
+        [created.examId]
+    );
+    assert.equal(publicationRows.find(row => Number(row.class_id) === classId).result_status, "published");
+    assert.equal(publicationRows.find(row => Number(row.class_id) === secondClassId).result_status, "draft");
 
     let [resultRows] = await db.query(
         "SELECT * FROM results WHERE exam_id = ? AND student_id = ? AND subject_id = ?",
