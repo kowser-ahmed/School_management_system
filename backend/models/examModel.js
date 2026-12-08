@@ -8,20 +8,41 @@ const examSelect = `
 const normalize = row => row && ({...row,class_ids:row.class_ids?row.class_ids.split(",").map(Number):(row.class_id?[Number(row.class_id)]:[]),class_names:row.class_names||""});
 const getAllExams = async () => { const [rows]=await db.query(`${examSelect} GROUP BY e.exam_id ORDER BY e.exam_id DESC`); return rows.map(normalize); };
 const getExamById = async id => { const [rows]=await db.query(`${examSelect} WHERE e.exam_id=? GROUP BY e.exam_id`,[id]); return normalize(rows[0]); };
-const classIdsFor = data => [...new Set((Array.isArray(data.class_ids)&&data.class_ids.length?data.class_ids:[data.class_id]).map(Number))];
+const classIdsFor = data => [...new Set((Array.isArray(data.class_ids)&&data.class_ids.length?data.class_ids:[data.class_id]).map(Number).filter(id=>Number.isInteger(id)&&id>0))];
 const createExam = async data => {
- const ids=classIdsFor(data), conn=await db.getConnection();
- try { await conn.beginTransaction(); const [r]=await conn.query(`INSERT INTO exams (exam_name,class_id,academic_year,start_date,end_date,status) VALUES (?,?,?,?,?,?)`,[data.exam_name,ids[0],data.academic_year,data.start_date,data.end_date,data.status]);
- for(const id of ids) await conn.query("INSERT INTO exam_classes (exam_id,class_id) VALUES (?,?)",[r.insertId,id]);
- await conn.commit(); return r.insertId;
- } catch(e){await conn.rollback();throw e;} finally{conn.release();}
+ const ids=classIdsFor(data);
+ if(!ids.length) throw new Error("At least one valid class is required.");
+ const conn=await db.getConnection();
+ try {
+  await conn.beginTransaction();
+  const [existing]=await conn.query(`SELECT exam_id FROM exams
+   WHERE LOWER(TRIM(exam_name))=LOWER(TRIM(?))
+   AND academic_year <=> ? AND start_date <=> ? AND end_date <=> ?
+   ORDER BY exam_id ASC LIMIT 1 FOR UPDATE`,
+   [data.exam_name,data.academic_year,data.start_date||null,data.end_date||null]);
+  let examId;
+  if(existing.length){
+   examId=Number(existing[0].exam_id);
+   await conn.query("UPDATE exams SET status=? WHERE exam_id=?",[data.status||"scheduled",examId]);
+  } else {
+   const [created]=await conn.query(`INSERT INTO exams (exam_name,class_id,academic_year,start_date,end_date,status) VALUES (?,?,?,?,?,?)`,
+    [data.exam_name,ids[0],data.academic_year,data.start_date||null,data.end_date||null,data.status||"scheduled"]);
+   examId=Number(created.insertId);
+  }
+  for(const classId of ids) await conn.query("INSERT IGNORE INTO exam_classes (exam_id,class_id) VALUES (?,?)",[examId,classId]);
+  await conn.commit(); return examId;
+ } catch(error){await conn.rollback();throw error;} finally{conn.release();}
 };
 const updateExam = async (id,data) => {
  const ids=classIdsFor(data),conn=await db.getConnection();
- try { await conn.beginTransaction(); const [r]=await conn.query(`UPDATE exams SET exam_name=?,class_id=?,academic_year=?,start_date=?,end_date=?,status=? WHERE exam_id=?`,[data.exam_name,ids[0],data.academic_year,data.start_date,data.end_date,data.status,id]);
- if(r.affectedRows){await conn.query("DELETE FROM exam_classes WHERE exam_id=?",[id]);for(const classId of ids)await conn.query("INSERT INTO exam_classes (exam_id,class_id) VALUES (?,?)",[id,classId]);}
- await conn.commit();return r.affectedRows;
- }catch(e){await conn.rollback();throw e;}finally{conn.release();}
+ if(!ids.length) throw new Error("At least one valid class is required.");
+ try {
+  await conn.beginTransaction();
+  const [r]=await conn.query(`UPDATE exams SET exam_name=?,class_id=?,academic_year=?,start_date=?,end_date=?,status=? WHERE exam_id=?`,
+   [data.exam_name,ids[0],data.academic_year,data.start_date||null,data.end_date||null,data.status||"scheduled",id]);
+  if(r.affectedRows){await conn.query("DELETE FROM exam_classes WHERE exam_id=?",[id]);for(const classId of ids)await conn.query("INSERT INTO exam_classes (exam_id,class_id) VALUES (?,?)",[id,classId]);}
+  await conn.commit();return r.affectedRows;
+ }catch(error){await conn.rollback();throw error;}finally{conn.release();}
 };
 const deleteExam = async id => {const [r]=await db.query("DELETE FROM exams WHERE exam_id=?",[id]);return r.affectedRows;};
 const publishExamResult = async id => {const [r]=await db.query("UPDATE exams SET result_status='published',published_at=NOW() WHERE exam_id=?",[id]);return r.affectedRows;};
