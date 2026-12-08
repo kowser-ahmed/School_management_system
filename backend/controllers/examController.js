@@ -231,7 +231,9 @@ const publishExamResult = async (req, res) => {
         });
     } catch (error) {
         console.error("Publish result error:", error);
-
+        if (error.message?.includes("before any student results")) {
+            return res.status(400).json({ success: false, message: error.message });
+        }
         res.status(500).json({
             success: false,
             message: "Failed to publish exam result."
