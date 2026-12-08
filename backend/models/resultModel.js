@@ -3,9 +3,9 @@ const getAllResults=async()=>{const [rows]=await db.query(`SELECT r.*,st.full_na
  FROM results r JOIN students st ON r.student_id=st.student_id JOIN subjects sub ON r.subject_id=sub.subject_id
  JOIN exams e ON r.exam_id=e.exam_id JOIN classes c ON r.class_id=c.class_id ORDER BY r.result_id DESC`);return rows;};
 const getResultById=async id=>{const [rows]=await db.query("SELECT * FROM results WHERE result_id=?",[id]);return rows[0];};
-const getResultsByStudentId=async id=>{const [rows]=await db.query(`SELECT r.*,sub.subject_name,e.exam_name,ec.result_status,ec.published_at
+const getResultsByStudentId=async id=>{const [rows]=await db.query(`SELECT r.*,sub.subject_name,e.exam_name,c.class_name,ec.result_status,ec.published_at
  FROM results r JOIN subjects sub ON r.subject_id=sub.subject_id JOIN exams e ON r.exam_id=e.exam_id
- JOIN exam_classes ec ON ec.exam_id=r.exam_id AND ec.class_id=r.class_id
+ JOIN exam_classes ec ON ec.exam_id=r.exam_id AND ec.class_id=r.class_id JOIN classes c ON c.class_id=r.class_id
  WHERE r.student_id=? ORDER BY e.start_date DESC`,[id]);return rows;};
 const getResultsByExamId=async(examId,classId)=>{const params=[examId];let filter="";if(classId){filter=" AND r.class_id=?";params.push(classId);}
  const [rows]=await db.query(`SELECT r.*,st.full_name,st.roll_number,sub.subject_name,c.class_name
