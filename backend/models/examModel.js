@@ -29,11 +29,14 @@ const createExam = async data => {
  const conn=await db.getConnection();
  try {
   await conn.beginTransaction();
+  // A shared exam is identified by normalized name + academic year.
+  // Dates are schedule metadata, not identity: adding another class must reuse
+  // the same exam even when its date range differs.
   const [existing]=await conn.query(`SELECT exam_id FROM exams
    WHERE LOWER(TRIM(exam_name))=LOWER(TRIM(?))
-   AND academic_year <=> ? AND start_date <=> ? AND end_date <=> ?
+   AND COALESCE(TRIM(academic_year),'')=COALESCE(TRIM(?),'')
    ORDER BY exam_id ASC LIMIT 1 FOR UPDATE`,
-   [data.exam_name,data.academic_year,data.start_date||null,data.end_date||null]);
+   [data.exam_name,data.academic_year||""]);
   let examId;
   if(existing.length){
    examId=Number(existing[0].exam_id);
@@ -55,8 +58,8 @@ const updateExam = async (id,data) => {
   const [r]=await conn.query(`UPDATE exams SET exam_name=?,class_id=?,academic_year=?,start_date=?,end_date=?,status=? WHERE exam_id=?`,
    [data.exam_name,ids[0],data.academic_year,data.start_date||null,data.end_date||null,data.status||"scheduled",id]);
   if(r.affectedRows){
-   const placeholders=ids.map(()=>"?").join(",");
-   await conn.query(`DELETE FROM exam_classes WHERE exam_id=? AND class_id NOT IN (${placeholders})`,[id,...ids]);
+   // Add newly selected classes without deleting existing assignments.
+   // Removing an assignment can orphan marks, schedules and publication metadata.
    for(const classId of ids)await conn.query("INSERT IGNORE INTO exam_classes (exam_id,class_id) VALUES (?,?)",[id,classId]);
   }
   await conn.commit();return r.affectedRows;
