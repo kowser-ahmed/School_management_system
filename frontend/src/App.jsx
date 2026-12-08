@@ -915,13 +915,20 @@ function App() {
                   <div className="ai-content">
                     <div className="ai-content-icon">✧</div>
 
-                    <strong>Smart insights are coming soon</strong>
+                    <strong>AI student analysis is available</strong>
 
                     <p>
-                      AI-powered student performance analysis,
-                      attendance anomaly detection and progress
-                      summaries will be available here.
+                      Review attendance patterns, published-result performance,
+                      progress summaries and ask the academic assistant.
                     </p>
+                    {allowedMenus.includes('AI Insights') && (
+                      <button
+                        className="welcome-button"
+                        onClick={() => openPage('AI Insights')}
+                      >
+                        Open AI Insights →
+                      </button>
+                    )}
                   </div>
 
                 </div>
