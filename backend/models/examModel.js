@@ -48,7 +48,7 @@ const updateExam = async (examId, examData) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
-        const [current] = await connection.query("SELECT exam_id FROM exams WHERE exam_id = ?", [examId]);
+        const [current] = await connection.query("SELECT exam_id FROM exams WHERE exam_id = ? AND is_archived = 0", [examId]);
         if (!current.length) { await connection.rollback(); return 0; }
         await connection.query(
             `UPDATE exams SET exam_name = ?, academic_year = ?, start_date = ?, end_date = ?, status = ? WHERE exam_id = ?`,
