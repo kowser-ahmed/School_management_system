@@ -120,7 +120,7 @@ function MarksEntry() {
       setMessage('')
       const [studentResponse, resultResponse] = await Promise.all([
         API.get('/students'),
-        API.get(`/results/exam/${filters.exam_id}`),
+        API.get(`/results/exam/${filters.exam_id}`, { params: { class_id: filters.class_id } }),
       ])
       const list = (studentResponse.data.data || []).filter(student =>
         String(student.class_id) === filters.class_id &&
