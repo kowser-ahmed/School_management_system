@@ -102,6 +102,7 @@ const roleMenuGroups = {
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
         { name: 'Examinations', icon: '▤' },
+        { name: 'Results', icon: '▥' }
       ]
     },
     {
@@ -988,7 +989,7 @@ function App() {
 
         ) : activeMenu === 'Results' ? (
 
-          ['student', 'parent'].includes(userRole) ? <StudentResult userRole={userRole} /> : <Results />
+          ['student', 'parent', 'teacher'].includes(userRole) ? <StudentResult userRole={userRole} /> : <Results />
 
         ) : activeMenu === 'Result Publication' ? (
 
