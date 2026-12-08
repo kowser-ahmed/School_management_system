@@ -16,7 +16,7 @@ INSERT IGNORE INTO exam_classes (exam_id, class_id)
 SELECT exam_id, class_id FROM exams WHERE class_id IS NOT NULL;
 
 -- Store the class on each schedule because one exam can now cover many classes.
-ALTER TABLE exam_schedule ADD COLUMN class_id INT NULL AFTER exam_id;
+ALTER TABLE exam_schedule ADD COLUMN class_id INT NULL AFTER exam_id,\n    ADD COLUMN section_id INT NULL AFTER class_id;
 
 UPDATE exam_schedule es
 LEFT JOIN subjects s ON s.subject_id = es.subject_id
