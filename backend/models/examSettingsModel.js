@@ -33,7 +33,8 @@ const saveExamSettings = async (examId, settings) => {
             [settings.subject_id, examId]
         );
         if (!validRows.length) throw new Error("Exam or subject not found.");
-        if (Number(validRows[0].class_id) !== Number(validRows[0].subject_class_id)) {
+        if (validRows[0].subject_class_id !== null &&
+            Number(validRows[0].class_id) !== Number(validRows[0].subject_class_id)) {
             throw new Error("Selected subject does not belong to this exam's class.");
         }
         await connection.query(
@@ -110,6 +111,19 @@ const saveMarksBatch = async ({ examId, subjectId, sectionId, entries }) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
+        const [examSubjectRows] = await connection.query(
+            `SELECT e.class_id, sub.class_id AS subject_class_id
+             FROM exams e
+             JOIN subjects sub ON sub.subject_id = ?
+             WHERE e.exam_id = ?`,
+            [subjectId, examId]
+        );
+        if (!examSubjectRows.length) throw new Error("Exam or subject not found.");
+        if (examSubjectRows[0].subject_class_id !== null &&
+            Number(examSubjectRows[0].class_id) !== Number(examSubjectRows[0].subject_class_id)) {
+            throw new Error("Selected subject does not belong to this exam's class.");
+        }
+
         const [settingsRows] = await connection.query(
             "SELECT max_marks, pass_marks FROM exam_subject_settings WHERE exam_id = ? AND subject_id = ?",
             [examId, subjectId]
