@@ -135,12 +135,13 @@ const createResult = async (req, res) => {
 
         if (
             !Number.isInteger(Number(exam_id)) || Number(exam_id) <= 0 ||
+            !Number.isInteger(Number(class_id)) || Number(class_id) <= 0 ||
             !Number.isInteger(Number(student_id)) || Number(student_id) <= 0 ||
             !Number.isInteger(Number(subject_id)) || Number(subject_id) <= 0
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Valid exam, student and subject IDs are required."
+                message: "Valid exam, class, student and subject IDs are required."
             });
         }
 
