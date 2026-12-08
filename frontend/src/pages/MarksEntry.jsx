@@ -59,9 +59,9 @@ function MarksEntry() {
   }
 
   const loadSettings = async () => {
-    if (!filters.exam_id || !filters.subject_id) return
+    if (!filters.exam_id || !filters.class_id || !filters.subject_id) return
     try {
-      const response = await API.get(`/exam-settings/${filters.exam_id}`, { params: { subject_id: filters.subject_id } })
+      const response = await API.get(`/exam-settings/${filters.exam_id}`, { params: { subject_id: filters.subject_id, class_id: filters.class_id } })
       const data = response.data.data || {}
       if (data.subject) {
         setMaxMarks(String(data.subject.max_marks))
@@ -81,11 +81,12 @@ function MarksEntry() {
   const saveSettings = async () => {
     const totalComponentMax = components.reduce((sum, item) => sum + Number(item.max_marks || 0), 0)
     if (!filters.exam_id || !filters.subject_id) return setMessage('Select exam and subject first.')
-    if (selectedExam && Number(selectedExam.class_id) !== Number(filters.class_id)) return setMessage("Selected class does not match this exam.")
+    if (selectedExam && !(selectedExam.class_ids || []).map(Number).includes(Number(filters.class_id))) return setMessage("Selected class is not assigned to this examination.")
     if (Math.abs(totalComponentMax - Number(maxMarks)) > 0.001) return setMessage('The sum of component maximum marks must equal the subject maximum marks.')
     try {
       setSaving(true)
       const response = await API.put(`/exam-settings/${filters.exam_id}`, {
+        class_id: Number(filters.class_id),
         subject_id: Number(filters.subject_id),
         max_marks: Number(maxMarks),
         pass_marks: Number(passMarks),
@@ -107,8 +108,8 @@ function MarksEntry() {
       setMessage('Please select an exam, class, section, and subject.')
       return
     }
-    if (selectedExam && Number(selectedExam.class_id) !== Number(filters.class_id)) {
-      setMessage("Selected class does not match this exam's class.")
+    if (selectedExam && !(selectedExam.class_ids || []).map(Number).includes(Number(filters.class_id))) {
+      setMessage("Selected class is not assigned to this examination.")
       return
     }
     if (!settingsLoaded) {
@@ -188,6 +189,7 @@ function MarksEntry() {
         })),
       }))
       await API.post(`/results/batch/${filters.exam_id}/subject/${filters.subject_id}`, {
+        class_id: Number(filters.class_id),
         section_id: Number(filters.section_id),
         entries,
       })
@@ -213,7 +215,7 @@ function MarksEntry() {
         <h3>1. Select Examination</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16 }}>
           <label>Examination<select name="exam_id" value={filters.exam_id} onChange={changeFilter}><option value="">Select Exam</option>{exams.map(item => <option key={item.exam_id} value={item.exam_id}>{item.exam_name}</option>)}</select></label>
-          <label>Class<select name="class_id" value={filters.class_id} onChange={changeFilter} disabled={!filters.exam_id}><option value="">Select Class</option>{(selectedExam ? classes.filter(item => String(item.class_id) === String(selectedExam.class_id)) : classes).map(item => <option key={item.class_id} value={item.class_id}>{item.class_name}</option>)}</select></label>
+          <label>Class<select name="class_id" value={filters.class_id} onChange={changeFilter} disabled={!filters.exam_id}><option value="">Select Class</option>{(selectedExam ? classes.filter(item => (selectedExam.class_ids || []).map(Number).includes(Number(item.class_id))) : classes).map(item => <option key={item.class_id} value={item.class_id}>{item.class_name}</option>)}</select></label>
           <label>Section<select name="section_id" value={filters.section_id} onChange={changeFilter} disabled={!filters.class_id}><option value="">Select Section</option>{filteredSections.map(item => <option key={item.section_id} value={item.section_id}>{item.section_name}</option>)}</select></label>
           <label>Subject<select name="subject_id" value={filters.subject_id} onChange={changeFilter} disabled={!filters.class_id}><option value="">Select Subject</option>{filteredSubjects.map(item => <option key={item.subject_id} value={item.subject_id}>{item.subject_name}</option>)}</select></label>
         </div>
