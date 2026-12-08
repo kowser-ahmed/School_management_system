@@ -15,6 +15,29 @@ CREATE TABLE IF NOT EXISTS exam_classes (
         REFERENCES classes(class_id) ON DELETE CASCADE
 );
 
+-- Ensure older exam_classes tables also have class-level publication fields.
+SET @ddl = (
+    SELECT IF(COUNT(*) = 0,
+        "ALTER TABLE exam_classes ADD COLUMN result_status ENUM('draft','published') DEFAULT 'draft'",
+        'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'exam_classes' AND COLUMN_NAME = 'result_status'
+);
+PREPARE exam_stmt FROM @ddl;
+EXECUTE exam_stmt;
+DEALLOCATE PREPARE exam_stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) = 0,
+        'ALTER TABLE exam_classes ADD COLUMN published_at DATETIME NULL',
+        'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'exam_classes' AND COLUMN_NAME = 'published_at'
+);
+PREPARE exam_stmt FROM @ddl;
+EXECUTE exam_stmt;
+DEALLOCATE PREPARE exam_stmt;
+
 -- Backfill legacy single-class exam assignments.
 INSERT IGNORE INTO exam_classes (exam_id, class_id)
 SELECT exam_id, class_id
