@@ -80,7 +80,7 @@ JOIN (
          COUNT(*) AS exam_count,
          COUNT(DISTINCT class_id) AS distinct_class_count
   FROM exams
-  WHERE is_archived=0
+  WHERE is_archived=0 AND academic_year IS NOT NULL AND TRIM(academic_year) <> ''
   GROUP BY LOWER(TRIM(exam_name)),COALESCE(academic_year,'')
   HAVING COUNT(*)>1 AND COUNT(*)=COUNT(DISTINCT class_id)
 ) g ON LOWER(TRIM(e.exam_name))=g.normalized_name
