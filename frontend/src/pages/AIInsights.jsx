@@ -2,25 +2,52 @@ import { useEffect, useState } from 'react'
 import API from '../api/axios'
 import './AIInsights.css'
 
+const statusLabel = (status) => ({
+  low: 'Low risk',
+  medium: 'Medium risk',
+  high: 'High risk',
+  normal: 'No anomaly detected',
+  anomaly: 'Anomaly detected',
+  insufficient_data: 'Insufficient data',
+  available: 'Available'
+}[status] || status || 'Not available')
+
+function InsightCard({ title, status, children }) {
+  return (
+    <section className="ai-insight-card">
+      <div className="ai-insight-card-head">
+        <h3>{title}</h3>
+        <span className={'ai-status ' + (status || '')}>{statusLabel(status)}</span>
+      </div>
+      {children}
+    </section>
+  )
+}
+
 function AIInsights({ userRole = '' }) {
   const role = String(userRole).toLowerCase()
   const [studentId, setStudentId] = useState('')
   const [chatInput, setChatInput] = useState('')
   const [chatAnswer, setChatAnswer] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(role === 'student')
   const [error, setError] = useState('')
   const [insights, setInsights] = useState(null)
   const canSelectStudent = ['admin', 'teacher', 'parent'].includes(role)
+  const hasSelectedStudent = !canSelectStudent || Boolean(studentId.trim())
 
   const loadInsights = async () => {
+    if (!hasSelectedStudent) return
     setLoading(true)
     setError('')
     try {
       const response = await API.get('/ai/insights', {
         params: canSelectStudent && studentId ? { student_id: studentId } : {}
       })
-      setInsights(response.data.data)
+      setInsights({
+        ...response.data.data,
+        generated_at: response.data.generated_at
+      })
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load AI insights.')
       setInsights(null)
@@ -29,13 +56,39 @@ function AIInsights({ userRole = '' }) {
     }
   }
 
+  // Student accounts can view their own insights without entering a student ID.
+  // Start the request asynchronously so the effect does not synchronously update state.
   useEffect(() => {
-    if (!canSelectStudent) loadInsights()
-  }, [])
+    if (role !== 'student') return undefined
+
+    let isMounted = true
+
+    API.get('/ai/insights')
+      .then((response) => {
+        if (!isMounted) return
+        setInsights({
+          ...response.data.data,
+          generated_at: response.data.generated_at
+        })
+        setError('')
+      })
+      .catch((err) => {
+        if (!isMounted) return
+        setError(err.response?.data?.message || 'Could not load AI insights.')
+        setInsights(null)
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [role])
 
   const askChatbot = async (event) => {
     event.preventDefault()
-    if (!chatInput.trim()) return
+    if (!chatInput.trim() || !hasSelectedStudent) return
     setChatLoading(true)
     setChatAnswer('')
     try {
@@ -51,26 +104,6 @@ function AIInsights({ userRole = '' }) {
     }
   }
 
-  const statusLabel = (status) => ({
-    low: 'Low risk',
-    medium: 'Medium risk',
-    high: 'High risk',
-    normal: 'No anomaly detected',
-    anomaly: 'Anomaly detected',
-    insufficient_data: 'Insufficient data',
-    available: 'Available'
-  }[status] || status || 'Not available')
-
-  const InsightCard = ({ title, status, children }) => (
-    <section className="ai-insight-card">
-      <div className="ai-insight-card-head">
-        <h3>{title}</h3>
-        <span className={'ai-status ' + (status || '')}>{statusLabel(status)}</span>
-      </div>
-      {children}
-    </section>
-  )
-
   return (
     <div className="ai-insights-page">
       <div className="ai-page-heading">
@@ -78,7 +111,7 @@ function AIInsights({ userRole = '' }) {
           <h2>AI Student Insights</h2>
           <p>Analysis based on actual school attendance and published exam records.</p>
         </div>
-        <button onClick={loadInsights} disabled={loading}>
+        <button onClick={loadInsights} disabled={loading || !hasSelectedStudent}>
           {loading ? 'Refreshing...' : 'Refresh analysis'}
         </button>
       </div>
@@ -90,6 +123,9 @@ function AIInsights({ userRole = '' }) {
             id="ai-student-id"
             value={studentId}
             onChange={(event) => setStudentId(event.target.value)}
+            type="number"
+            min="1"
+            step="1"
             placeholder="Enter student ID"
             required
           />
@@ -105,7 +141,11 @@ function AIInsights({ userRole = '' }) {
           <div className="ai-student-banner">
             <strong>{insights.progressReport?.student_name || 'Student academic profile'}</strong>
             <span>Attendance records: {insights.attendance.total_records}</span>
-            <span>Generated: {new Date(insights.generated_at || Date.now()).toLocaleString()}</span>
+            <span>
+              Generated: {insights.generated_at
+                ? new Date(insights.generated_at).toLocaleString()
+                : 'Not available'}
+            </span>
           </div>
 
           <div className="ai-insight-grid">
@@ -158,7 +198,7 @@ function AIInsights({ userRole = '' }) {
             placeholder="e.g. What is the attendance percentage?"
             maxLength={500}
           />
-          <button type="submit" disabled={chatLoading || !chatInput.trim()}>
+          <button type="submit" disabled={chatLoading || !chatInput.trim() || !hasSelectedStudent}>
             {chatLoading ? 'Thinking...' : 'Ask'}
           </button>
         </form>

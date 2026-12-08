@@ -1,7 +1,9 @@
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../api/axios";
 import "./GeneralAccounts.css";
+
+const formatBDT = (value) => `BDT ${Number(value || 0).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const GeneralAccounts = () => {
     const [summary, setSummary] = useState({
@@ -117,17 +119,17 @@ const GeneralAccounts = () => {
             <div className="general-accounts-summary">
                 <div className="account-summary-card">
                     <h4>Total Income</h4>
-                    <h2>৳ {Number(summary.total_income).toFixed(2)}</h2>
+                    <h2>{formatBDT(summary.total_income)}</h2>
                 </div>
 
                 <div className="account-summary-card">
                     <h4>Total Expense</h4>
-                    <h2>৳ {Number(summary.total_expense).toFixed(2)}</h2>
+                    <h2>{formatBDT(summary.total_expense)}</h2>
                 </div>
 
                 <div className="account-summary-card">
                     <h4>Current Balance</h4>
-                    <h2>৳ {Number(summary.balance).toFixed(2)}</h2>
+                    <h2>{formatBDT(summary.balance)}</h2>
                 </div>
             </div>
 
@@ -207,7 +209,7 @@ const GeneralAccounts = () => {
                                         <td>{item.description || "-"}</td>
 
                                         <td>
-                                            ৳ {Number(item.amount).toFixed(2)}
+                                            {formatBDT(item.amount)}
                                         </td>
                                     </tr>
                                 ))

@@ -3,6 +3,16 @@ import { useEffect, useState } from 'react'
 import API from '../api/axios'
 import './Students.css'
 
+function FieldError({ name, errors }) {
+  if (!errors[name]) return null
+
+  return (
+    <span className="student-field-error" role="alert">
+      {errors[name]}
+    </span>
+  )
+}
+
 function Students() {
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
@@ -54,7 +64,27 @@ function Students() {
   }
 
   useEffect(() => {
-    fetchStudents()
+    let isMounted = true
+
+    API.get('/students')
+      .then((response) => {
+        if (isMounted) setStudents(response.data.data || [])
+      })
+      .catch((err) => {
+        if (!isMounted) return
+        setError(
+          err.response?.data?.message ||
+          'Unable to load students. Please check the backend server.'
+        )
+        console.error(err)
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   // Handle input changes
@@ -338,17 +368,6 @@ function Students() {
           )
         })
 
-  // Reusable field error
-  const FieldError = ({ name }) => {
-    if (!errors[name]) return null
-
-    return (
-      <span className="student-field-error" role="alert">
-        {errors[name]}
-      </span>
-    )
-  }
-
   return (
     <div className="student-page">
 
@@ -408,7 +427,7 @@ function Students() {
                   className={errors.student_code ? 'input-error' : ''}
                   aria-invalid={!!errors.student_code}
                 />
-                <FieldError name="student_code" />
+                <FieldError name="student_code" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -422,7 +441,7 @@ function Students() {
                   className={errors.full_name ? 'input-error' : ''}
                   aria-invalid={!!errors.full_name}
                 />
-                <FieldError name="full_name" />
+                <FieldError name="full_name" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -436,7 +455,7 @@ function Students() {
                   <option value="female">Female</option>
                   <option value="other">Other</option>
                 </select>
-                <FieldError name="gender" />
+                <FieldError name="gender" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -448,7 +467,7 @@ function Students() {
                   onChange={handleChange}
                   max={new Date().toISOString().split('T')[0]}
                 />
-                <FieldError name="date_of_birth" />
+                <FieldError name="date_of_birth" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -461,7 +480,7 @@ function Students() {
                   maxLength="11"
                   className={errors.phone ? 'input-error' : ''}
                 />
-                <FieldError name="phone" />
+                <FieldError name="phone" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -474,7 +493,7 @@ function Students() {
                   placeholder="example@email.com"
                   className={errors.email ? 'input-error' : ''}
                 />
-                <FieldError name="email" />
+                <FieldError name="email" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -506,7 +525,7 @@ function Students() {
                   onChange={handleChange}
                   className={errors.class_id ? 'input-error' : ''}
                 />
-                <FieldError name="class_id" />
+                <FieldError name="class_id" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -520,7 +539,7 @@ function Students() {
                   onChange={handleChange}
                   className={errors.section_id ? 'input-error' : ''}
                 />
-                <FieldError name="section_id" />
+                <FieldError name="section_id" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -535,7 +554,7 @@ function Students() {
                   className={errors.roll_number ? 'input-error' : ''}
                   aria-invalid={!!errors.roll_number}
                 />
-                <FieldError name="roll_number" />
+                <FieldError name="roll_number" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -559,7 +578,7 @@ function Students() {
                   <option value="inactive">Inactive</option>
                   <option value="transferred">Transferred</option>
                 </select>
-                <FieldError name="status" />
+                <FieldError name="status" errors={errors} />
               </div>
 
               <div className="student-field">
@@ -582,7 +601,7 @@ function Students() {
                   maxLength="11"
                   className={errors.guardian_phone ? 'input-error' : ''}
                 />
-                <FieldError name="guardian_phone" />
+                <FieldError name="guardian_phone" errors={errors} />
               </div>
 
               <div className="student-field full-width">

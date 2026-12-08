@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import API from '../api/axios'
 import './ExamModules.css'
 
@@ -66,6 +66,7 @@ function StudentResult() {
           <thead>
             <tr>
               <th>Exam</th>
+              <th>Class</th>
               <th>Subject</th>
               <th>Marks</th>
               <th>Grade</th>
@@ -77,6 +78,7 @@ function StudentResult() {
             {results.map((result) => (
               <tr key={result.result_id}>
                 <td>{result.exam_name}</td>
+                <td>{result.class_name}</td>
                 <td>{result.subject_name}</td>
                 <td>{result.marks}</td>
                 <td>{result.grade || 'Not calculated'}</td>
