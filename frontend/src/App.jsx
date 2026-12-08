@@ -31,6 +31,7 @@ import Admission from './pages/Admission'
 import InstituteSettings from './pages/InstituteSettings'
 import Accessories from './pages/Accessories'
 import ParentStudentLinks from './pages/ParentStudentLinks'
+import AIInsights from './pages/AIInsights'
 
 
 // ================= MENU CONFIGURATION =================
@@ -41,6 +42,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
         { name: 'Teachers', icon: '♙' },
         { name: 'Staff Management', icon: '♟' },
@@ -87,11 +89,8 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
-        { name: 'Teachers', icon: '♙' },
-        { name: 'Classes', icon: '▤' },
-        { name: 'Sections', icon: '▣' },
-        { name: 'Subjects', icon: '▧' },
         { name: 'Notices', icon: '📢' },
         { name: 'Holidays', icon: '📅' }
       ]
@@ -155,6 +154,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Results', icon: '▥' },
         { name: 'Notices', icon: '📢' },
@@ -174,6 +174,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
         { name: 'Results', icon: '▥' },
@@ -938,6 +939,10 @@ function App() {
             </div>
 
           )
+
+        ) : activeMenu === 'AI Insights' ? (
+
+          <AIInsights userRole={userRole} />
 
         ) : activeMenu === 'Students' ? (
 
