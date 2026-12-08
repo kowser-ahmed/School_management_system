@@ -66,8 +66,10 @@ const updateExam = async (examId, examData) => {
                         `SELECT
                           (SELECT COUNT(*) FROM results WHERE exam_id = ? AND class_id = ?) +
                           (SELECT COUNT(*) FROM exam_schedule WHERE exam_id = ? AND class_id = ?) +
-                          (SELECT COUNT(*) FROM exam_subject_settings WHERE exam_id = ? AND class_id = ?) AS used_count`,
-                        [examId,row.class_id,examId,row.class_id,examId,row.class_id]
+                          (SELECT COUNT(*) FROM exam_subject_settings WHERE exam_id = ? AND class_id = ?) +
+                          (SELECT COUNT(*) FROM exam_mark_components WHERE exam_id = ? AND class_id = ?) +
+                          (SELECT COUNT(*) FROM exam_grade_scales WHERE exam_id = ? AND class_id = ?) AS used_count`,
+                        [examId,row.class_id,examId,row.class_id,examId,row.class_id,examId,row.class_id,examId,row.class_id]
                     );
                     if (Number(usage[0].used_count)) throw new Error("Cannot remove a class that already has schedules, settings or results.");
                     await connection.query("DELETE FROM exam_classes WHERE exam_id = ? AND class_id = ?", [examId,row.class_id]);
@@ -85,8 +87,29 @@ const updateExam = async (examId, examData) => {
 };
 
 const deleteExam = async examId => {
-    const [result] = await db.query("DELETE FROM exams WHERE exam_id = ?", [examId]);
-    return result.affectedRows;
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [usage] = await connection.query(
+            `SELECT
+              (SELECT COUNT(*) FROM results WHERE exam_id = ?) +
+              (SELECT COUNT(*) FROM exam_schedule WHERE exam_id = ?) +
+              (SELECT COUNT(*) FROM exam_subject_settings WHERE exam_id = ?) +
+              (SELECT COUNT(*) FROM exam_mark_components WHERE exam_id = ?) +
+              (SELECT COUNT(*) FROM exam_grade_scales WHERE exam_id = ?) AS used_count`,
+            [examId, examId, examId, examId, examId]
+        );
+        if (Number(usage[0].used_count) > 0) throw new Error("Cannot delete an examination that already has schedules, settings or results.");
+        await connection.query("DELETE FROM exam_classes WHERE exam_id = ?", [examId]);
+        const [result] = await connection.query("DELETE FROM exams WHERE exam_id = ?", [examId]);
+        await connection.commit();
+        return result.affectedRows;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
 };
 
 const setClassPublication = async (examId, classId, status) => {
