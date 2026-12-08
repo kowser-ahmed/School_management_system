@@ -190,6 +190,7 @@ function Results() {
                 <th>Student Name</th>
                 <th>Roll</th>
                 <th>Exam</th>
+                <th>Class</th>
                 <th>Subject</th>
                 <th>Marks</th>
                 <th>Grade</th>
@@ -202,7 +203,7 @@ function Results() {
             <tbody>
               {filteredResults.length === 0 ? (
                 <tr>
-                  <td colSpan="9" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="10" style={{ textAlign: 'center', padding: '20px' }}>
                     No results found.
                   </td>
                 </tr>
@@ -212,6 +213,7 @@ function Results() {
                     <td>{item.full_name}</td>
                     <td>{item.roll_number}</td>
                     <td>{item.exam_name}</td>
+                    <td>{item.class_name}</td>
                     <td>{item.subject_name}</td>
 
                     {editingId === item.result_id ? (
