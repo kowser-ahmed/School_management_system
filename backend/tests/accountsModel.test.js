@@ -541,12 +541,39 @@ test("getPayslipById returns undefined for missing payslip", async () => {
 test("markPayslipPaid updates payslip status", async () => {
     setupModel();
 
-    mockDb.query = async () => [{ affectedRows: 1 }, []];
+    const executedQueries = [];
+    mockDb.getConnection = async () => ({
+        beginTransaction: async () => {},
+        query: async (sql) => {
+            executedQueries.push(sql);
+            if (sql.includes("SELECT p.*")) {
+                return [[{
+                    payslip_id: 1,
+                    user_id: 7,
+                    full_name: "Test Employee",
+                    status: "generated",
+                    net_salary: 25000,
+                    salary_month: "November 2026"
+                }], []];
+            }
+            if (sql.includes("UPDATE payslips")) {
+                return [{ affectedRows: 1 }, []];
+            }
+            if (sql.includes("INSERT INTO expenses")) {
+                return [{ insertId: 10 }, []];
+            }
+            throw new Error("Unexpected query in markPayslipPaid test.");
+        },
+        commit: async () => {},
+        rollback: async () => {},
+        release: () => {}
+    });
 
     assert.equal(
         await accountsModel.markPayslipPaid(1, "2026-11-15"),
         1
     );
+    assert.equal(executedQueries.length, 3);
 
     restoreModel();
 });
