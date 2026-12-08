@@ -3,6 +3,10 @@ const examSelect = `
  SELECT e.*,
  GROUP_CONCAT(DISTINCT ec.class_id ORDER BY ec.class_id) AS class_ids,
  GROUP_CONCAT(DISTINCT c.class_name ORDER BY c.class_name SEPARATOR ', ') AS class_names,
+ JSON_ARRAYAGG(CASE WHEN ec.class_id IS NOT NULL THEN JSON_OBJECT(
+   'class_id', ec.class_id, 'class_name', c.class_name,
+   'result_status', ec.result_status, 'published_at', ec.published_at
+ ) ELSE NULL END) AS class_details,
  CASE
    WHEN COUNT(DISTINCT ec.class_id) = 0 THEN 'draft'
    WHEN SUM(CASE WHEN ec.result_status = 'published' THEN 1 ELSE 0 END) = COUNT(DISTINCT ec.class_id) THEN 'published'
@@ -18,7 +22,12 @@ const normalize = row => row && ({
  result_status: row.class_result_status || "draft",
  published_at: row.class_published_at || null,
  class_ids: row.class_ids ? row.class_ids.split(",").map(Number) : (row.class_id ? [Number(row.class_id)] : []),
- class_names: row.class_names || ""
+ class_names: row.class_names || "",
+ class_details: (()=>{
+   let details=row.class_details||[];
+   if(typeof details==="string"){try{details=JSON.parse(details);}catch(_){details=[];}}
+   return Array.isArray(details)?details.filter(item=>item&&item.class_id!=null):[];
+ })()
 });
 const getAllExams = async () => { const [rows]=await db.query(`${examSelect} GROUP BY e.exam_id ORDER BY e.exam_id DESC`); return rows.map(normalize); };
 const getExamById = async id => { const [rows]=await db.query(`${examSelect} WHERE e.exam_id=? GROUP BY e.exam_id`,[id]); return normalize(rows[0]); };
@@ -78,4 +87,11 @@ const unpublishExamResult = async id => {
  await db.query("UPDATE exam_classes SET result_status='draft', published_at=NULL WHERE exam_id=?",[id]);
  return 1;
 };
-module.exports={getAllExams,getExamById,createExam,updateExam,deleteExam,publishExamResult,unpublishExamResult};
+const setClassPublication = async (examId,classId,status) => {
+ const [exists]=await db.query("SELECT exam_class_id FROM exam_classes WHERE exam_id=? AND class_id=? LIMIT 1",[examId,classId]);
+ if(!exists.length) return 0;
+ await db.query("UPDATE exam_classes SET result_status=?, published_at=? WHERE exam_id=? AND class_id=?",
+  [status,status==="published"?new Date():null,examId,classId]);
+ return 1;
+};
+module.exports={getAllExams,getExamById,createExam,updateExam,deleteExam,publishExamResult,unpublishExamResult,setClassPublication};
