@@ -1,7 +1,8 @@
--- Shared examinations with independent class-level schedules, marks and publication.
--- Apply AFTER 20261208_exam_result_module.sql. Take a full database backup first.
--- Existing rows are retained; duplicate exam records for the same name/year are consolidated
--- only when each record represents a distinct class. The lowest exam_id is canonical.
+-- Upgrade an EXISTING database that already ran the pre-multi-class version of
+-- 20261208_exam_result_module.sql. Do NOT run this after the current fresh-install
+-- 20261208 migration, because that file already includes the shared multi-class schema.
+-- Take a full database backup first. Existing child rows are retained and moved to the
+-- canonical exam; duplicate exams merge only when each represents a distinct class.
 
 USE school_management;
 
