@@ -4,27 +4,44 @@ const db = require("../config/db");
 
 async function canManageStudentSubject(req, examId, studentId, subjectId) {
     const role = String(req.user?.role || "").toLowerCase();
+
+    // Every role must first pass the same exam/class/subject consistency check.
+    const [eligible] = await db.query(
+        `SELECT s.class_id, s.section_id
+           FROM students s
+           INNER JOIN exam_classes ec
+                   ON ec.exam_id = ? AND ec.class_id = s.class_id
+           INNER JOIN subjects sub
+                   ON sub.subject_id = ?
+                  AND (sub.class_id IS NULL OR sub.class_id = s.class_id)
+          WHERE s.student_id = ? AND s.status = 'active'
+          LIMIT 1`,
+        [Number(examId), Number(subjectId), Number(studentId)]
+    );
+
+    if (!eligible.length) return false;
     if (role === "admin") return true;
     if (role !== "teacher") return false;
 
-    const [schemaColumns] = await db.query(
-        "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('exam_classes', 'exams') AND COLUMN_NAME IN ('exam_id', 'class_id')"
-    );
-    const hasExamClasses = schemaColumns.some(
-        row => row.TABLE_NAME === "exam_classes" && row.COLUMN_NAME === "exam_id"
-    ) && schemaColumns.some(
-        row => row.TABLE_NAME === "exam_classes" && row.COLUMN_NAME === "class_id"
+    const [assignments] = await db.query(
+        `SELECT 1
+           FROM teachers t
+           INNER JOIN teacher_subjects ts
+                   ON ts.teacher_id = t.teacher_id
+                  AND ts.class_id = ?
+                  AND ts.section_id = ?
+                  AND ts.subject_id = ?
+          WHERE t.user_id = ? AND t.status = 'active'
+          LIMIT 1`,
+        [
+            Number(eligible[0].class_id),
+            Number(eligible[0].section_id),
+            Number(subjectId),
+            Number(req.user.user_id)
+        ]
     );
 
-    const assignmentSql = hasExamClasses
-        ? "SELECT 1 FROM students s INNER JOIN teachers t ON t.user_id = ? AND t.status = 'active' INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id AND ts.class_id = s.class_id AND ts.section_id = s.section_id AND ts.subject_id = ? INNER JOIN exam_classes ec ON ec.exam_id = ? AND ec.class_id = s.class_id WHERE s.student_id = ? AND s.status = 'active' LIMIT 1"
-        : "SELECT 1 FROM students s INNER JOIN teachers t ON t.user_id = ? AND t.status = 'active' INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id AND ts.class_id = s.class_id AND ts.section_id = s.section_id AND ts.subject_id = ? INNER JOIN exams e ON e.exam_id = ? AND e.class_id = s.class_id WHERE s.student_id = ? AND s.status = 'active' LIMIT 1";
-
-    const [rows] = await db.query(
-        assignmentSql,
-        [Number(req.user.user_id), Number(subjectId), Number(examId), Number(studentId)]
-    );
-    return rows.length > 0;
+    return assignments.length > 0;
 }
 
 async function canViewStudentResults(req, studentId) {
@@ -325,7 +342,7 @@ const updateResult = async (req, res) => {
             });
         }
 
-        if (!(await canManageStudentSubject(req, Number(student_id), Number(subject_id)))) {
+        if (!(await canManageStudentSubject(req, Number(exam_id), Number(student_id), Number(subject_id)))) {
             return res.status(403).json({ success: false, message: "You are not assigned to this student's class and subject." });
         }
 
