@@ -9,18 +9,19 @@ const {
     deleteRoutine
 } = require("../controllers/routineController");
 
-// Get all routines
-router.get("/", getAllRoutines);
-// Get routine by ID
-router.get("/:id", getRoutineById);
+const {
+    authenticateToken,
+    authorizeRoles
+} = require("../middleware/authMiddleware");
 
-// Create routine
-router.post("/", createRoutine);
+// Routine viewing is available only to authenticated school users.
+router.use(authenticateToken);
+router.get("/", authorizeRoles("admin", "teacher", "student", "parent"), getAllRoutines);
+router.get("/:id", authorizeRoles("admin", "teacher", "student", "parent"), getRoutineById);
 
-// Update routine
-router.put("/:id", updateRoutine);
-
-// Delete routine
-router.delete("/:id", deleteRoutine);
+// Only administrators may create, modify, or delete school routines.
+router.post("/", authorizeRoles("admin"), createRoutine);
+router.put("/:id", authorizeRoles("admin"), updateRoutine);
+router.delete("/:id", authorizeRoles("admin"), deleteRoutine);
 
 module.exports = router;
