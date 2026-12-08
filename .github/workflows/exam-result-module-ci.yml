@@ -60,6 +60,8 @@ jobs:
             }
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
+      - name: Check whitespace and conflict markers
+        run: git diff --check
       - run: npm test
 
   frontend-build:
@@ -75,4 +77,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Check whitespace and conflict markers
+        run: git diff --check
       - run: npm run build
