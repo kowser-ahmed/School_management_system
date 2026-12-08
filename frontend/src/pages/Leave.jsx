@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import API from '../api/axios'
-import './leave.css'
+import './Leave.css'
 
 function Leave({ user }) {
   const role = user?.role?.toLowerCase() || ''
