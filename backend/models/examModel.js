@@ -64,11 +64,15 @@ const updateExam = async (id,data) => {
 };
 const deleteExam = async id => {const [r]=await db.query("DELETE FROM exams WHERE exam_id=?",[id]);return r.affectedRows;};
 const publishExamResult = async id => {
- const [r]=await db.query("UPDATE exam_classes SET result_status='published', published_at=NOW() WHERE exam_id=?",[id]);
- return r.affectedRows;
+ const [exists]=await db.query("SELECT exam_id FROM exams WHERE exam_id=? LIMIT 1",[id]);
+ if(!exists.length) return 0;
+ await db.query("UPDATE exam_classes SET result_status='published', published_at=NOW() WHERE exam_id=?",[id]);
+ return 1;
 };
 const unpublishExamResult = async id => {
- const [r]=await db.query("UPDATE exam_classes SET result_status='draft', published_at=NULL WHERE exam_id=?",[id]);
- return r.affectedRows;
+ const [exists]=await db.query("SELECT exam_id FROM exams WHERE exam_id=? LIMIT 1",[id]);
+ if(!exists.length) return 0;
+ await db.query("UPDATE exam_classes SET result_status='draft', published_at=NULL WHERE exam_id=?",[id]);
+ return 1;
 };
 module.exports={getAllExams,getExamById,createExam,updateExam,deleteExam,publishExamResult,unpublishExamResult};
