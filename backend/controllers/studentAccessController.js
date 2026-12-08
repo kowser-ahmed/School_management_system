@@ -9,6 +9,12 @@ const studentColumns = `
     s.guardian_phone, s.status
 `;
 
+// Teachers need classroom identity only, not private contact or guardian details.
+const teacherStudentColumns = `
+    s.student_id, s.student_code, s.full_name,
+    s.class_id, s.section_id, s.roll_number, s.status
+`;
+
 const getVisibleStudents = async (req, res) => {
     try {
         const role = String(req.user?.role || "").toLowerCase();
@@ -19,7 +25,7 @@ const getVisibleStudents = async (req, res) => {
         if (role === "admin") {
             sql = `SELECT ${studentColumns} FROM students s ORDER BY s.student_id DESC`;
         } else if (role === "teacher") {
-            sql = `SELECT DISTINCT ${studentColumns}
+            sql = `SELECT DISTINCT ${teacherStudentColumns}
                    FROM students s
                    INNER JOIN teachers t ON t.user_id = ? AND t.status = 'active'
                    INNER JOIN teacher_subjects ts
@@ -78,7 +84,7 @@ const getVisibleStudentById = async (req, res) => {
                    WHERE s.student_id = ? AND ps.parent_user_id = ? AND s.status = 'active'`;
             params = [Number(studentId), userId];
         } else if (role === "teacher") {
-            sql = `SELECT DISTINCT ${studentColumns}
+            sql = `SELECT DISTINCT ${teacherStudentColumns}
                    FROM students s
                    INNER JOIN teachers t ON t.user_id = ? AND t.status = 'active'
                    INNER JOIN teacher_subjects ts
