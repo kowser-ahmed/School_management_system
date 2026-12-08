@@ -114,8 +114,13 @@ const getResultsByStudentId = async (req, res) => {
         });
     } catch (error) {
         console.error("Get student results error:", error);
-
-        res.status(500).json({
+        if (error.code === "ER_NO_SUCH_TABLE") {
+            return res.status(503).json({
+                success: false,
+                message: "Parent-child access is not configured. Ask the administrator to link parent accounts."
+            });
+        }
+        return res.status(500).json({
             success: false,
             message: "Failed to retrieve student results."
         });
