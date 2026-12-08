@@ -40,7 +40,11 @@ const updateExam = async (id,data) => {
   await conn.beginTransaction();
   const [r]=await conn.query(`UPDATE exams SET exam_name=?,class_id=?,academic_year=?,start_date=?,end_date=?,status=? WHERE exam_id=?`,
    [data.exam_name,ids[0],data.academic_year,data.start_date||null,data.end_date||null,data.status||"scheduled",id]);
-  if(r.affectedRows){await conn.query("DELETE FROM exam_classes WHERE exam_id=?",[id]);for(const classId of ids)await conn.query("INSERT INTO exam_classes (exam_id,class_id) VALUES (?,?)",[id,classId]);}
+  if(r.affectedRows){
+   const placeholders=ids.map(()=>"?").join(",");
+   await conn.query(`DELETE FROM exam_classes WHERE exam_id=? AND class_id NOT IN (${placeholders})`,[id,...ids]);
+   for(const classId of ids)await conn.query("INSERT IGNORE INTO exam_classes (exam_id,class_id) VALUES (?,?)",[id,classId]);
+  }
   await conn.commit();return r.affectedRows;
  }catch(error){await conn.rollback();throw error;}finally{conn.release();}
 };
