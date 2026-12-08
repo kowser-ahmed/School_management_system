@@ -17,13 +17,15 @@ const getResultsByExamId=async(examId,classId)=>{const params=[examId];let filte
  return rows.map(r=>({...r,components:by.get(r.result_id)||[]}));
 };
 const createResult=async d=>{
- const [assigned]=await db.query("SELECT 1 FROM exam_classes WHERE exam_id=? AND class_id=?",[d.exam_id,d.class_id]);
- if(!assigned.length)throw new Error("Selected class is not assigned to this examination.");
  const [student]=await db.query("SELECT class_id FROM students WHERE student_id=?",[d.student_id]);
- if(!student.length||Number(student[0].class_id)!==Number(d.class_id))throw new Error("Student does not belong to the selected exam class.");
+ if(!student.length)throw new Error("Student not found.");
+ const classId=Number(d.class_id || student[0].class_id);
+ if(!Number.isInteger(classId)||classId<=0||Number(student[0].class_id)!==classId)throw new Error("Student does not belong to the selected exam class.");
+ const [assigned]=await db.query("SELECT 1 FROM exam_classes WHERE exam_id=? AND class_id=?",[d.exam_id,classId]);
+ if(!assigned.length)throw new Error("Selected class is not assigned to this examination.");
  const [subject]=await db.query("SELECT class_id FROM subjects WHERE subject_id=?",[d.subject_id]);
- if(!subject.length||(subject[0].class_id!==null&&Number(subject[0].class_id)!==Number(d.class_id)))throw new Error("Subject does not belong to the selected exam class.");
- const [r]=await db.query(`INSERT INTO results (exam_id,class_id,student_id,subject_id,marks,grade,grade_point,remarks) VALUES (?,?,?,?,?,?,?,?)`,[d.exam_id,d.class_id,d.student_id,d.subject_id,d.marks,d.grade,d.grade_point,d.remarks]);return r.insertId;
+ if(!subject.length||(subject[0].class_id!==null&&Number(subject[0].class_id)!==classId))throw new Error("Subject does not belong to the selected exam class.");
+ const [r]=await db.query(`INSERT INTO results (exam_id,class_id,student_id,subject_id,marks,grade,grade_point,remarks) VALUES (?,?,?,?,?,?,?,?)`,[d.exam_id,classId,d.student_id,d.subject_id,d.marks,d.grade,d.grade_point,d.remarks]);return r.insertId;
 };
 const updateResult=async(id,d)=>{const [r]=await db.query(`UPDATE results SET marks=?,grade=?,grade_point=?,remarks=? WHERE result_id=?`,[d.marks,d.grade,d.grade_point,d.remarks,id]);return r.affectedRows;};
 const deleteResult=async id=>{const [r]=await db.query("DELETE FROM results WHERE result_id=?",[id]);return r.affectedRows;};
