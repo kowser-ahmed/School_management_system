@@ -81,6 +81,7 @@ function MarksEntry() {
   const saveSettings = async () => {
     const totalComponentMax = components.reduce((sum, item) => sum + Number(item.max_marks || 0), 0)
     if (!filters.exam_id || !filters.subject_id) return setMessage('Select exam and subject first.')
+    if (selectedExam && Number(selectedExam.class_id) !== Number(filters.class_id)) return setMessage("Selected class does not match this exam.")
     if (Math.abs(totalComponentMax - Number(maxMarks)) > 0.001) return setMessage('Component maximum marks-এর যোগফল subject maximum marks-এর সমান হতে হবে।')
     try {
       setSaving(true)
@@ -104,6 +105,14 @@ function MarksEntry() {
   const loadStudents = async () => {
     if (!filters.exam_id || !filters.class_id || !filters.section_id || !filters.subject_id) {
       setMessage('Exam, class, section and subject select করুন।')
+      return
+    }
+    if (selectedExam && Number(selectedExam.class_id) !== Number(filters.class_id)) {
+      setMessage("Selected class does not match this exam's class.")
+      return
+    }
+    if (!settingsLoaded) {
+      setMessage('আগে exam ও subject select করে marks settings save/load করুন।')
       return
     }
     try {
@@ -178,7 +187,10 @@ function MarksEntry() {
           marks: marks[student.student_id].componentValues[component.component_id ?? component.component_name],
         })),
       }))
-      await API.post(`/results/batch/${filters.exam_id}/subject/${filters.subject_id}`, { entries })
+      await API.post(`/results/batch/${filters.exam_id}/subject/${filters.subject_id}`, {
+        section_id: Number(filters.section_id),
+        entries,
+      })
       setMessage('All marks saved/updated successfully. Existing result rows were updated, not duplicated.')
       await loadStudents()
     } catch (error) {
