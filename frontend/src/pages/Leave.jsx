@@ -243,10 +243,6 @@ function Leave({ user }) {
     }
   }
 
-  const formatLabel = key =>
-    key.replace(/_/g, ' ')
-      .replace(/\b\w/g, char => char.toUpperCase())
-
   if (!canApply) {
     return (
       <div className="dashboard-content">
