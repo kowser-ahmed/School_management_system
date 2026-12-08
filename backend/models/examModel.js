@@ -4,13 +4,13 @@ const getAllExams = async () => {
     const [rows] = await db.query(
         `SELECT e.*, GROUP_CONCAT(DISTINCT ec.class_id ORDER BY ec.class_id) AS class_ids,
                 GROUP_CONCAT(DISTINCT c.class_name ORDER BY c.class_id SEPARATOR ', ') AS class_names,
-                GROUP_CONCAT(CONCAT(ec.class_id, ':', ec.result_status, ':', COALESCE(DATE_FORMAT(ec.published_at, '%Y-%m-%d %H:%i:%s'), '')) ORDER BY ec.class_id SEPARATOR '|') AS class_publication
+                GROUP_CONCAT(CONCAT(ec.class_id, '~', ec.result_status, '~', COALESCE(DATE_FORMAT(ec.published_at, '%Y-%m-%d %H:%i:%s'), '')) ORDER BY ec.class_id SEPARATOR '|') AS class_publication
          FROM exams e
          LEFT JOIN exam_classes ec ON ec.exam_id = e.exam_id
          LEFT JOIN classes c ON c.class_id = ec.class_id
          GROUP BY e.exam_id ORDER BY e.exam_id DESC`
     );
-    return rows.map(row => ({ ...row, class_ids: row.class_ids ? row.class_ids.split(",").map(Number) : [], class_details: row.class_publication ? row.class_publication.split('|').map(value => { const [class_id, result_status, published_at] = value.split(':'); return { class_id: Number(class_id), result_status, published_at: published_at || null }; }) : [] }));
+    return rows.map(row => ({ ...row, class_ids: row.class_ids ? row.class_ids.split(",").map(Number) : [], class_details: row.class_publication ? row.class_publication.split('|').map(value => { const [class_id, result_status, published_at] = value.split('~'); return { class_id: Number(class_id), result_status, published_at: published_at || null }; }) : [] }));
 };
 
 const getExamById = async examId => {
