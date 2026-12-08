@@ -1,5 +1,6 @@
 
 const db = require("../config/db");
+const { buildPublishedResultsQuery } = require("../utils/publishedResultsQuery");
 const idOk = (v) => Number.isInteger(Number(v)) && Number(v) > 0;
 
 async function resolveStudent(req) {
@@ -36,7 +37,25 @@ async function resolveStudent(req) {
 
 async function getMetrics(studentId) {
   const [attendanceRows] = await db.query("SELECT attendance_date,status FROM student_attendance WHERE student_id=? ORDER BY attendance_date DESC,attendance_id DESC LIMIT 120", [studentId]);
-  const [resultRows] = await db.query("SELECT r.marks,r.grade,r.grade_point,r.exam_id,e.exam_name,e.start_date,sub.subject_name FROM results r INNER JOIN exams e ON e.exam_id=r.exam_id INNER JOIN subjects sub ON sub.subject_id=r.subject_id WHERE r.student_id=? AND e.status='published' ORDER BY e.start_date DESC,r.result_id DESC", [studentId]);
+  // Detect the active schema so this AI feature works both before and after
+  // the multi-class Exam & Result migration is applied.
+  const [schemaColumns] = await db.query(
+    `SELECT TABLE_NAME, COLUMN_NAME
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND ((TABLE_NAME = 'exam_classes' AND COLUMN_NAME IN ('exam_id', 'class_id', 'result_status'))
+         OR (TABLE_NAME = 'results' AND COLUMN_NAME = 'class_id')
+         OR (TABLE_NAME = 'exams' AND COLUMN_NAME = 'result_status'))`
+  );
+  const hasColumn = (table, column) => schemaColumns.some(
+    item => item.TABLE_NAME === table && item.COLUMN_NAME === column
+  );
+  const resultQuery = buildPublishedResultsQuery({
+    hasExamClasses: ['exam_id', 'class_id', 'result_status'].every(column => hasColumn('exam_classes', column)),
+    hasResultClassId: hasColumn('results', 'class_id'),
+    hasExamResultStatus: hasColumn('exams', 'result_status')
+  });
+  const [resultRows] = await db.query(resultQuery, [studentId]);
   const total = attendanceRows.length;
   const present = attendanceRows.filter(x => ["present","late"].includes(x.status)).length;
   const attendancePct = total ? Number((present/total*100).toFixed(1)) : null;
