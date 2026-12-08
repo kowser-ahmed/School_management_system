@@ -23,10 +23,12 @@ const createExam = async (req,res) => {
 };
 const updateExam = async (req,res) => {
     const id=Number(req.params.id), {exam_name,academic_year,start_date,end_date,status}=req.body||{};
+    const classIds=Array.isArray(req.body?.class_ids)?req.body.class_ids:(req.body?.class_id?[req.body.class_id]:[]);
     if(!validId(id)) return res.status(400).json({success:false,message:"Invalid exam ID."});
     if(!exam_name?.trim()) return res.status(400).json({success:false,message:"Exam name is required."});
+    if(!classIds.length || classIds.some(classId=>!validId(classId))) return res.status(400).json({success:false,message:"Select at least one valid class."});
     try {
-        const affected=await Exam.updateExam(id,{exam_name:exam_name.trim(),class_ids:req.body.class_ids,academic_year,start_date:start_date||null,end_date:end_date||null,status:status||"scheduled"});
+        const affected=await Exam.updateExam(id,{exam_name:exam_name.trim(),class_ids:classIds,academic_year,start_date:start_date||null,end_date:end_date||null,status:status||"scheduled"});
         if(!affected)return res.status(404).json({success:false,message:"Exam not found."});
         res.json({success:true,message:"Exam updated successfully."});
     } catch(error){ console.error(error); res.status(400).json({success:false,message:error.message||"Failed to update exam."}); }
