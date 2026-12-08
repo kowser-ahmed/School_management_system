@@ -4,12 +4,15 @@ import API from '../api/axios'
 import './ExamModules.css'
 function GradeGPA() {
   const [exams, setExams] = useState([])
+  const [classes, setClasses] = useState([])
+  const [classId, setClassId] = useState('')
   const [results, setResults] = useState([])
   const [examId, setExamId] = useState('')
   const [message, setMessage] = useState('')
 
   useEffect(() => {
     loadExams()
+    API.get('/classes').then(response => setClasses(response.data.data || [])).catch(() => {})
   }, [])
 
   const loadExams = async () => {
@@ -23,13 +26,13 @@ function GradeGPA() {
   }
 
   const loadResults = async () => {
-    if (!examId) {
-      setMessage('Please select an examination.')
+    if (!examId || !classId) {
+      setMessage('Please select an examination and class.')
       return
     }
 
     try {
-      const response = await API.get(`/results/exam/${examId}`)
+      const response = await API.get(`/results/exam/${examId}`, { params: { class_id: classId } })
       const data = response.data.data || []
 
       setResults(data.map(item => ({
@@ -80,7 +83,7 @@ function GradeGPA() {
       {message && <p>{message}</p>}
 
       <div className="dashboard-card" style={{ padding: '24px' }}>
-        <h3>Select Examination</h3>
+        <h3>Select Examination & Class</h3>
 
         <select
           value={examId}
@@ -94,7 +97,10 @@ function GradeGPA() {
             </option>
           ))}
         </select>
-
+        <select value={classId} onChange={e => setClassId(e.target.value)} disabled={!examId}>
+          <option value="">Select Class</option>
+          {classes.filter(item => (exams.find(exam => String(exam.exam_id) === examId)?.class_ids || []).map(Number).includes(Number(item.class_id))).map(item => <option key={item.class_id} value={item.class_id}>{item.class_name}</option>)}
+        </select>
         <button onClick={loadResults} style={{ marginLeft: '12px' }}>
           Load Results
         </button>
