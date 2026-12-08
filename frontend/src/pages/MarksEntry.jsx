@@ -71,7 +71,7 @@ function MarksEntry() {
         setSettingsLoaded(true)
       } else {
         setSettingsLoaded(false)
-        setMessage('এই exam ও subject-এর marks settings নেই। নিচে configuration দিয়ে Save Settings করুন।')
+        setMessage('No marks settings found for this exam and subject. Configure the settings below and select Save Marks Settings.')
       }
     } catch (error) {
       setMessage(error.response?.data?.message || 'Failed to load marks settings. Apply the database migration first.')
@@ -82,7 +82,7 @@ function MarksEntry() {
     const totalComponentMax = components.reduce((sum, item) => sum + Number(item.max_marks || 0), 0)
     if (!filters.exam_id || !filters.subject_id) return setMessage('Select exam and subject first.')
     if (selectedExam && Number(selectedExam.class_id) !== Number(filters.class_id)) return setMessage("Selected class does not match this exam.")
-    if (Math.abs(totalComponentMax - Number(maxMarks)) > 0.001) return setMessage('Component maximum marks-এর যোগফল subject maximum marks-এর সমান হতে হবে।')
+    if (Math.abs(totalComponentMax - Number(maxMarks)) > 0.001) return setMessage('The sum of component maximum marks must equal the subject maximum marks.')
     try {
       setSaving(true)
       const response = await API.put(`/exam-settings/${filters.exam_id}`, {
@@ -104,7 +104,7 @@ function MarksEntry() {
 
   const loadStudents = async () => {
     if (!filters.exam_id || !filters.class_id || !filters.section_id || !filters.subject_id) {
-      setMessage('Exam, class, section and subject select করুন।')
+      setMessage('Please select an exam, class, section, and subject.')
       return
     }
     if (selectedExam && Number(selectedExam.class_id) !== Number(filters.class_id)) {
@@ -112,7 +112,7 @@ function MarksEntry() {
       return
     }
     if (!settingsLoaded) {
-      setMessage('আগে exam ও subject select করে marks settings save/load করুন।')
+      setMessage('Select an exam and subject, then save or load the marks settings before loading students.')
       return
     }
     try {
@@ -164,18 +164,18 @@ function MarksEntry() {
   }, 0)
 
   const saveMarks = async () => {
-    if (!settingsLoaded) return setMessage('আগে marks settings save করুন।')
+    if (!settingsLoaded) return setMessage('Please save the marks settings before saving marks.')
     for (const student of students) {
       const row = marks[student.student_id]?.componentValues || {}
       for (const component of components) {
         const key = component.component_id ?? component.component_name
         const value = row[key]
         if (value === '' || value === undefined || value === null || !Number.isFinite(Number(value)) || Number(value) < 0) {
-          return setMessage(`${student.full_name}: ${component.component_name} marks পূরণ করুন। Blank marks zero হিসেবে save হবে না।`)
+          return setMessage(`${student.full_name}: ${component.component_name} marks are required. Blank marks cannot be saved as zero.`)
         }
-        if (Number(value) > Number(component.max_marks)) return setMessage(`${student.full_name}: ${component.component_name} maximum marks অতিক্রম করেছে।`)
+        if (Number(value) > Number(component.max_marks)) return setMessage(`${student.full_name}: marks for ${component.component_name} cannot exceed the maximum.`)
       }
-      if (totalFor(student.student_id) > Number(maxMarks)) return setMessage(`${student.full_name}: total maximum marks অতিক্রম করেছে।`)
+      if (totalFor(student.student_id) > Number(maxMarks)) return setMessage(`${student.full_name}: total marks cannot exceed the subject maximum.`)
     }
     if (!students.length) return setMessage('No students available.')
     try {
