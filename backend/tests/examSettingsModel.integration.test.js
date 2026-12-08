@@ -7,6 +7,7 @@ const created = {
     classIds: [],
     sectionIds: [],
     subjectId: null,
+    extraSubjectId: null,
     examId: null,
     studentIds: []
 };
@@ -44,6 +45,25 @@ test("Exam & Result integration: configure settings, save, update and validate s
     created.examId = examResult.insertId;
     await db.query("INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)", [created.examId, classId]);
 
+    // A single exam can independently configure another assigned class.
+    const [secondClassResult] = await db.query(
+        "INSERT INTO classes (class_name, academic_year) VALUES (?, ?)",
+        [`CI Exam Class Two ${suffix}`, "2026"]
+    );
+    const secondClassId = secondClassResult.insertId;
+    created.classIds.push(secondClassId);
+    const [secondSection] = await db.query(
+        "INSERT INTO sections (class_id, section_name) VALUES (?, ?)",
+        [secondClassId, "A"]
+    );
+    created.sectionIds.push(secondSection.insertId);
+    const [secondSubject] = await db.query(
+        "INSERT INTO subjects (subject_name, subject_code, class_id) VALUES (?, ?, ?)",
+        [`CI Science ${suffix}`, `CISCI${suffix}`, secondClassId]
+    );
+    created.extraSubjectId = secondSubject.insertId;
+    await db.query("INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)", [created.examId, secondClassId]);
+
     const [studentOne] = await db.query(
         "INSERT INTO students (student_code, full_name, class_id, section_id, roll_number, status) VALUES (?, ?, ?, ?, ?, 'active')",
         [`CISTU1${suffix}`, "CI Student One", classId, sectionOne.insertId, 1]
@@ -52,7 +72,11 @@ test("Exam & Result integration: configure settings, save, update and validate s
         "INSERT INTO students (student_code, full_name, class_id, section_id, roll_number, status) VALUES (?, ?, ?, ?, ?, 'active')",
         [`CISTU2${suffix}`, "CI Student Two", classId, sectionTwo.insertId, 2]
     );
-    created.studentIds.push(studentOne.insertId, studentTwo.insertId);
+    const [studentThree] = await db.query(
+        "INSERT INTO students (student_code, full_name, class_id, section_id, roll_number, status) VALUES (?, ?, ?, ?, ?, 'active')",
+        [`CISTU3${suffix}`, "CI Student Three", secondClassId, secondSection.insertId, 1]
+    );
+    created.studentIds.push(studentOne.insertId, studentTwo.insertId, studentThree.insertId);
 
     const gradeScales = [
         { grade_label: "A+", min_percentage: 80, max_percentage: 100, grade_point: 5 },
@@ -79,6 +103,18 @@ test("Exam & Result integration: configure settings, save, update and validate s
     assert.equal(settings.components.length, 2);
     assert.equal(settings.grade_scales.length, 7);
 
+    const secondClassSettings = await examSettingsModel.saveExamSettings(created.examId, {
+        class_id: secondClassId,
+        subject_id: created.extraSubjectId,
+        max_marks: 50,
+        pass_marks: 15,
+        components: [{ component_name: "Written", max_marks: 50, sort_order: 0 }],
+        grade_scales: gradeScales
+    });
+    assert.equal(Number(secondClassSettings.subject.max_marks), 50);
+    assert.equal(secondClassSettings.components.length, 1);
+    assert.notEqual(secondClassSettings.components[0].component_id, null);
+
     const written = settings.components.find(item => item.component_name === "Written");
     const mcq = settings.components.find(item => item.component_name === "MCQ");
     assert.ok(written?.component_id);
@@ -97,6 +133,24 @@ test("Exam & Result integration: configure settings, save, update and validate s
             ]
         }]
     });
+
+    await examSettingsModel.saveMarksBatch({
+        examId: created.examId,
+        classId: secondClassId,
+        subjectId: created.extraSubjectId,
+        sectionId: secondSection.insertId,
+        entries: [{
+            student_id: studentThree.insertId,
+            components: [{ component_id: secondClassSettings.components[0].component_id, marks: 40 }]
+        }]
+    });
+
+    const [sharedExamResults] = await db.query(
+        "SELECT class_id, student_id, subject_id FROM results WHERE exam_id = ? ORDER BY class_id",
+        [created.examId]
+    );
+    assert.equal(sharedExamResults.length, 2, "One shared exam must hold results for both assigned classes.");
+    assert.deepEqual(sharedExamResults.map(row => Number(row.class_id)).sort(), [classId, secondClassId].sort((a,b)=>a-b));
 
     let [resultRows] = await db.query(
         "SELECT * FROM results WHERE exam_id = ? AND student_id = ? AND subject_id = ?",
@@ -176,9 +230,8 @@ after(async () => {
         if (created.studentIds.length) {
             await db.query("DELETE FROM students WHERE student_id IN (?)", [created.studentIds]);
         }
-        if (created.subjectId) {
-            await db.query("DELETE FROM subjects WHERE subject_id = ?", [created.subjectId]);
-        }
+        if (created.subjectId) await db.query("DELETE FROM subjects WHERE subject_id = ?", [created.subjectId]);
+        if (created.extraSubjectId) await db.query("DELETE FROM subjects WHERE subject_id = ?", [created.extraSubjectId]);
         if (created.sectionIds.length) {
             await db.query("DELETE FROM sections WHERE section_id IN (?)", [created.sectionIds]);
         }
