@@ -27,6 +27,8 @@ function InsightCard({ title, status, children }) {
 function AIInsights({ userRole = '' }) {
   const role = String(userRole).toLowerCase()
   const [studentId, setStudentId] = useState('')
+  const [students, setStudents] = useState([])
+  const [studentsLoading, setStudentsLoading] = useState(false)
   const [chatInput, setChatInput] = useState('')
   const [chatAnswer, setChatAnswer] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
@@ -55,6 +57,28 @@ function AIInsights({ userRole = '' }) {
       setLoading(false)
     }
   }
+
+  // Load only students visible to the signed-in role. The API scopes this list
+  // for teachers and parents; the AI endpoint independently rechecks access.
+  useEffect(() => {
+    if (!['admin', 'teacher', 'parent'].includes(role)) return undefined
+    let isMounted = true
+    setStudentsLoading(true)
+    API.get('/students')
+      .then((response) => {
+        if (!isMounted) return
+        const rows = response.data?.data || []
+        setStudents(rows)
+        if (rows.length === 1) setStudentId(String(rows[0].student_id))
+      })
+      .catch((err) => {
+        if (isMounted) setError(err.response?.data?.message || 'Could not load permitted students.')
+      })
+      .finally(() => {
+        if (isMounted) setStudentsLoading(false)
+      })
+    return () => { isMounted = false }
+  }, [role])
 
   // Student accounts can view their own insights without entering a student ID.
   // Start the request asynchronously so the effect does not synchronously update state.
@@ -118,18 +142,24 @@ function AIInsights({ userRole = '' }) {
 
       {canSelectStudent && (
         <form className="ai-student-select" onSubmit={(event) => { event.preventDefault(); loadInsights() }}>
-          <label htmlFor="ai-student-id">Student ID</label>
-          <input
+          <label htmlFor="ai-student-id">Select student</label>
+          <select
             id="ai-student-id"
             value={studentId}
             onChange={(event) => setStudentId(event.target.value)}
-            type="number"
-            min="1"
-            step="1"
-            placeholder="Enter student ID"
             required
-          />
-          <button type="submit" disabled={loading}>Load student</button>
+            disabled={studentsLoading || students.length === 0}
+          >
+            <option value="">
+              {studentsLoading ? 'Loading permitted students...' : 'Choose a student'}
+            </option>
+            {students.map((student) => (
+              <option key={student.student_id} value={student.student_id}>
+                {student.full_name} — ID {student.student_id}
+              </option>
+            ))}
+          </select>
+          <button type="submit" disabled={loading || studentsLoading || !studentId}>Load student</button>
         </form>
       )}
 
