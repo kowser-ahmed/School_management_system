@@ -150,7 +150,7 @@ test("Exam & Result integration: configure settings, save, update and validate s
         [created.examId]
     );
     assert.equal(sharedExamResults.length, 2, "One shared exam must hold results for both assigned classes.");
-    assert.deepEqual(sharedExamResults.map(row => Number(row.class_id)).sort(), [classId, secondClassId].sort((a,b)=>a-b));
+    assert.deepEqual(sharedExamResults.map(row => Number(row.class_id)).sort((a,b)=>a-b), [classId, secondClassId].sort((a,b)=>a-b));
 
     let [resultRows] = await db.query(
         "SELECT * FROM results WHERE exam_id = ? AND student_id = ? AND subject_id = ?",
