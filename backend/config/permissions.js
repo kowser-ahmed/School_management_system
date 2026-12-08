@@ -1,4 +1,3 @@
-
 const permissions = {
     admin: ["*"],
 
@@ -12,22 +11,21 @@ const permissions = {
         "holidays:read",
         "accessories:generate",
 
-        // Attendance permissions
+        // Attendance permissions; controller validates class/section assignment.
         "attendance:read",
         "attendance:create",
         "attendance:update",
 
-        // Exam permissions
+        // Exam permissions; controller-level assignment checks are required.
         "exams:read",
         "exams:create",
         "exams:update",
         "exams:delete",
 
-        // Result permissions
+        // Teachers may enter and update marks, but cannot delete results.
         "results:read",
         "results:create",
         "results:update",
-        "results:delete",
 
         // Leave permissions
         "leave:read",
@@ -35,50 +33,32 @@ const permissions = {
     ],
 
     staff: [
-        // Leave permissions
         "leave:read",
         "leave:create"
     ],
 
     accountant: [
-        // Fee structure
         "fees:read",
         "fees:create",
         "fees:update",
         "fees:delete",
-
-        // Student fees
         "student-fees:read",
         "student-fees:create",
-
-        // Dues
         "dues:read",
-
-        // Payments
         "payments:read",
         "payments:create",
-
-        // Income
         "income:read",
         "income:create",
         "income:update",
         "income:delete",
-
-        // Expenses
         "expenses:read",
         "expenses:create",
         "expenses:update",
         "expenses:delete",
-
-        // Payslips
         "payslips:read",
         "payslips:create",
         "payslips:pay",
-
-        // Notices
         "notices:read",
-
-        // Holidays
         "holidays:read"
     ],
 
