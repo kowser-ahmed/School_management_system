@@ -34,8 +34,10 @@ function AIInsights({ userRole = '' }) {
   const [error, setError] = useState('')
   const [insights, setInsights] = useState(null)
   const canSelectStudent = ['admin', 'teacher', 'parent'].includes(role)
+  const hasSelectedStudent = !canSelectStudent || Boolean(studentId.trim())
 
   const loadInsights = async () => {
+    if (!hasSelectedStudent) return
     setLoading(true)
     setError('')
     try {
@@ -86,7 +88,7 @@ function AIInsights({ userRole = '' }) {
 
   const askChatbot = async (event) => {
     event.preventDefault()
-    if (!chatInput.trim()) return
+    if (!chatInput.trim() || !hasSelectedStudent) return
     setChatLoading(true)
     setChatAnswer('')
     try {
@@ -109,7 +111,7 @@ function AIInsights({ userRole = '' }) {
           <h2>AI Student Insights</h2>
           <p>Analysis based on actual school attendance and published exam records.</p>
         </div>
-        <button onClick={loadInsights} disabled={loading}>
+        <button onClick={loadInsights} disabled={loading || !hasSelectedStudent}>
           {loading ? 'Refreshing...' : 'Refresh analysis'}
         </button>
       </div>
@@ -121,6 +123,9 @@ function AIInsights({ userRole = '' }) {
             id="ai-student-id"
             value={studentId}
             onChange={(event) => setStudentId(event.target.value)}
+            type="number"
+            min="1"
+            step="1"
             placeholder="Enter student ID"
             required
           />
@@ -193,7 +198,7 @@ function AIInsights({ userRole = '' }) {
             placeholder="e.g. What is the attendance percentage?"
             maxLength={500}
           />
-          <button type="submit" disabled={chatLoading || !chatInput.trim()}>
+          <button type="submit" disabled={chatLoading || !chatInput.trim() || !hasSelectedStudent}>
             {chatLoading ? 'Thinking...' : 'Ask'}
           </button>
         </form>
