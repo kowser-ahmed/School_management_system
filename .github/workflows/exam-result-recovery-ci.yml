@@ -1,0 +1,49 @@
+name: Exam Result Recovery CI
+
+on:
+  pull_request:
+    branches:
+      - fix/exam-result-multiclass
+  push:
+    branches:
+      - fix/exam-result-stable-recovery
+
+jobs:
+  backend-static-and-grade-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check backend JavaScript syntax
+        run: |
+          node --check backend/controllers/batchResultController.js
+          node --check backend/controllers/examController.js
+          node --check backend/controllers/examSettingsController.js
+          node --check backend/controllers/resultController.js
+          node --check backend/models/examModel.js
+          node --check backend/models/examSettingsModel.js
+          node --check backend/models/resultModel.js
+          node --check backend/routes/batchResultRoutes.js
+          node --check backend/routes/examSettingsRoutes.js
+          node --check backend/utils/examGradeCalculator.js
+      - name: Run grade calculation unit tests
+        run: node --test backend/tests/examGradeCalculator.test.js
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
