@@ -8,7 +8,7 @@ const getAllExams = async () => {
          FROM exams e
          LEFT JOIN exam_classes ec ON ec.exam_id = e.exam_id
          LEFT JOIN classes c ON c.class_id = ec.class_id
-         GROUP BY e.exam_id ORDER BY e.exam_id DESC`
+         WHERE e.is_archived = 0 GROUP BY e.exam_id ORDER BY e.exam_id DESC`
     );
     return rows.map(row => ({ ...row, class_ids: row.class_ids ? row.class_ids.split(",").map(Number) : [], class_details: row.class_publication ? row.class_publication.split('|').map(value => { const [class_id, result_status, published_at, class_name] = value.split('~'); return { class_id: Number(class_id), result_status, published_at: published_at || null, class_name }; }) : [] }));
 };
@@ -17,7 +17,7 @@ const getExamById = async examId => {
     const [rows] = await db.query(
         `SELECT e.*, GROUP_CONCAT(ec.class_id ORDER BY ec.class_id) AS class_ids
          FROM exams e LEFT JOIN exam_classes ec ON ec.exam_id = e.exam_id
-         WHERE e.exam_id = ? GROUP BY e.exam_id`, [examId]
+         WHERE e.exam_id = ? AND e.is_archived = 0 GROUP BY e.exam_id`, [examId]
     );
     return rows[0] ? { ...rows[0], class_ids: rows[0].class_ids ? rows[0].class_ids.split(",").map(Number) : [] } : undefined;
 };
@@ -106,10 +106,6 @@ const setClassPublication = async (examId, classId, status) => {
             if (!Number(counts[0].result_count)) throw new Error("Cannot publish results before marks have been entered for this class.");
         }
         await connection.query(
-            "UPDATE exam_class_publications SET result_status = ?, published_at = ? WHERE exam_class_id = ?",
-            [status, status === "published" ? new Date() : null, rows[0].exam_class_id]
-        );
-        await connection.query(
             "UPDATE exam_classes SET result_status = ?, published_at = ? WHERE exam_class_id = ?",
             [status, status === "published" ? new Date() : null, rows[0].exam_class_id]
         );
@@ -121,7 +117,5 @@ const setClassPublication = async (examId, classId, status) => {
 
 module.exports = {
     getAllExams, getExamById, createExam, updateExam, deleteExam,
-    publishExamResult: examId => db.query("UPDATE exams SET result_status='published', published_at=NOW() WHERE exam_id=?", [examId]).then(([r]) => r.affectedRows),
-    unpublishExamResult: examId => db.query("UPDATE exams SET result_status='draft', published_at=NULL WHERE exam_id=?", [examId]).then(([r]) => r.affectedRows),
     setClassPublication
 };
