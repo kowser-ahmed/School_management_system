@@ -25,6 +25,17 @@ const saveExamSettings = async (examId, settings) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
+        const [validRows] = await connection.query(
+            `SELECT e.class_id, sub.class_id AS subject_class_id
+             FROM exams e
+             JOIN subjects sub ON sub.subject_id = ?
+             WHERE e.exam_id = ?`,
+            [settings.subject_id, examId]
+        );
+        if (!validRows.length) throw new Error("Exam or subject not found.");
+        if (Number(validRows[0].class_id) !== Number(validRows[0].subject_class_id)) {
+            throw new Error("Selected subject does not belong to this exam's class.");
+        }
         await connection.query(
             `INSERT INTO exam_subject_settings (exam_id, subject_id, max_marks, pass_marks)
              VALUES (?, ?, ?, ?)
@@ -95,7 +106,7 @@ const saveExamSettings = async (examId, settings) => {
     }
 };
 
-const saveMarksBatch = async ({ examId, subjectId, entries }) => {
+const saveMarksBatch = async ({ examId, subjectId, sectionId, entries }) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
@@ -145,8 +156,15 @@ const saveMarksBatch = async ({ examId, subjectId, entries }) => {
             if (total > Number(setting.max_marks)) throw new Error("Total marks exceed the configured subject maximum.");
 
             const [studentRows] = await connection.query(
-                "SELECT student_id FROM students WHERE student_id = ? AND class_id = (SELECT class_id FROM exams WHERE exam_id = ?)",
-                [entry.student_id, examId]
+                `SELECT st.student_id
+                 FROM students st
+                 JOIN exams e ON e.exam_id = ?
+                 JOIN sections sec ON sec.section_id = st.section_id
+                 WHERE st.student_id = ?
+                   AND st.class_id = e.class_id
+                   AND st.section_id = ?
+                   AND sec.class_id = e.class_id`,
+                [examId, entry.student_id, sectionId]
             );
             if (!studentRows.length) throw new Error(`Student ${entry.student_id} does not belong to this exam's class.`);
 
