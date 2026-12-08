@@ -178,8 +178,9 @@ class AccessoriesModel {
             FROM students s
             INNER JOIN classes c ON s.class_id = c.class_id
             LEFT JOIN sections sec ON s.section_id = sec.section_id
-            INNER JOIN exams e ON e.class_id = s.class_id
-            INNER JOIN exam_schedule es ON es.exam_id = e.exam_id
+            INNER JOIN exam_classes ec ON ec.class_id = s.class_id
+            INNER JOIN exams e ON e.exam_id = ec.exam_id AND e.is_archived = 0
+            INNER JOIN exam_schedule es ON es.exam_id = e.exam_id AND es.class_id = s.class_id
             INNER JOIN subjects sub ON sub.subject_id = es.subject_id
             LEFT JOIN institute_settings i
                 ON i.setting_id = (
