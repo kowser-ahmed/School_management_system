@@ -30,6 +30,7 @@ import Admission from './pages/Admission'
 
 import InstituteSettings from './pages/InstituteSettings'
 import Accessories from './pages/Accessories'
+import ParentStudentLinks from './pages/ParentStudentLinks'
 
 
 // ================= MENU CONFIGURATION =================
@@ -44,6 +45,7 @@ const roleMenuGroups = {
         { name: 'Teachers', icon: '♙' },
         { name: 'Staff Management', icon: '♟' },
         { name: 'Teacher Assignment', icon: '📚' },
+        { name: 'Parent–Student Linking', icon: '👨‍👩‍👧' },
         { name: 'Classes', icon: '▤' },
         { name: 'Sections', icon: '▣' },
         { name: 'Subjects', icon: '▧' },
@@ -943,6 +945,10 @@ function App() {
         ) : activeMenu === 'Teachers' ? (
 
           <Teachers />
+
+        ) : activeMenu === 'Parent–Student Linking' ? (
+
+          <ParentStudentLinks />
 
         ) : activeMenu === 'Teacher Assignment' ? (
 
