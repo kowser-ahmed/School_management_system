@@ -71,6 +71,20 @@ const deleteExam = async (examId) => {
 };
 // Publish exam result
 const publishExamResult = async (examId) => {
+    const [examRows] = await db.query(
+        "SELECT exam_id FROM exams WHERE exam_id = ?",
+        [examId]
+    );
+    if (!examRows.length) return 0;
+
+    const [resultRows] = await db.query(
+        "SELECT COUNT(*) AS result_count FROM results WHERE exam_id = ?",
+        [examId]
+    );
+    if (Number(resultRows[0].result_count) === 0) {
+        throw new Error("Cannot publish an exam before any student results have been entered.");
+    }
+
     const [result] = await db.query(
         `UPDATE exams
          SET result_status = 'published',
@@ -78,7 +92,6 @@ const publishExamResult = async (examId) => {
          WHERE exam_id = ?`,
         [examId]
     );
-
     return result.affectedRows;
 };
 
