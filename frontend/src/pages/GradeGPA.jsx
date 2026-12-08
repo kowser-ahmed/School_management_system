@@ -22,17 +22,6 @@ function GradeGPA() {
     }
   }
 
-  const calculateGrade = (marks) => {
-    if (marks >= 80) return { grade: 'A+', point: 5.00 }
-    if (marks >= 70) return { grade: 'A', point: 4.00 }
-    if (marks >= 60) return { grade: 'A-', point: 3.50 }
-    if (marks >= 50) return { grade: 'B', point: 3.00 }
-    if (marks >= 40) return { grade: 'C', point: 2.00 }
-    if (marks >= 33) return { grade: 'D', point: 1.00 }
-
-    return { grade: 'F', point: 0.00 }
-  }
-
   const loadResults = async () => {
     if (!examId) {
       setMessage('Please select an examination.')
@@ -43,17 +32,11 @@ function GradeGPA() {
       const response = await API.get(`/results/exam/${examId}`)
       const data = response.data.data || []
 
-      const updatedResults = data.map(item => {
-        const calculated = calculateGrade(Number(item.marks))
-
-        return {
-          ...item,
-          calculated_grade: calculated.grade,
-          calculated_point: calculated.point
-        }
-      })
-
-      setResults(updatedResults)
+      setResults(data.map(item => ({
+        ...item,
+        calculated_grade: item.grade,
+        calculated_point: item.grade_point == null ? null : Number(item.grade_point)
+      })))
       setMessage('')
     } catch (error) {
       console.error(error)
@@ -71,7 +54,7 @@ function GradeGPA() {
           marks: item.marks,
           grade: item.calculated_grade,
           grade_point: item.calculated_point,
-          remarks: item.calculated_grade === 'F' ? 'Fail' : 'Pass'
+          remarks: item.remarks
         })
       }
 
@@ -148,8 +131,8 @@ function GradeGPA() {
                     <td>{item.roll_number}</td>
                     <td>{item.subject_name}</td>
                     <td>{item.marks}</td>
-                    <td>{item.calculated_grade}</td>
-                    <td>{item.calculated_point.toFixed(2)}</td>
+                    <td>{item.calculated_grade || '-'}</td>
+                    <td>{item.calculated_point == null ? '-' : item.calculated_point.toFixed(2)}</td>
                   </tr>
                 ))
               )}
