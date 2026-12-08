@@ -1,4 +1,51 @@
 const Result = require("../models/resultModel");
+const db = require("../config/db");
+
+
+async function canManageStudentSubject(req, examId, studentId, subjectId) {
+    const role = String(req.user?.role || "").toLowerCase();
+    if (role === "admin") return true;
+    if (role !== "teacher") return false;
+
+    const [schemaColumns] = await db.query(
+        "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('exam_classes', 'exams') AND COLUMN_NAME IN ('exam_id', 'class_id')"
+    );
+    const hasExamClasses = schemaColumns.some(
+        row => row.TABLE_NAME === "exam_classes" && row.COLUMN_NAME === "exam_id"
+    ) && schemaColumns.some(
+        row => row.TABLE_NAME === "exam_classes" && row.COLUMN_NAME === "class_id"
+    );
+
+    const assignmentSql = hasExamClasses
+        ? "SELECT 1 FROM students s INNER JOIN teachers t ON t.user_id = ? AND t.status = 'active' INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id AND ts.class_id = s.class_id AND ts.section_id = s.section_id AND ts.subject_id = ? INNER JOIN exam_classes ec ON ec.exam_id = ? AND ec.class_id = s.class_id WHERE s.student_id = ? AND s.status = 'active' LIMIT 1"
+        : "SELECT 1 FROM students s INNER JOIN teachers t ON t.user_id = ? AND t.status = 'active' INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id AND ts.class_id = s.class_id AND ts.section_id = s.section_id AND ts.subject_id = ? INNER JOIN exams e ON e.exam_id = ? AND e.class_id = s.class_id WHERE s.student_id = ? AND s.status = 'active' LIMIT 1";
+
+    const [rows] = await db.query(
+        assignmentSql,
+        [Number(req.user.user_id), Number(subjectId), Number(examId), Number(studentId)]
+    );
+    return rows.length > 0;
+}
+
+async function canViewStudentResults(req, studentId) {
+    const role = String(req.user?.role || "").toLowerCase();
+    const userId = Number(req.user?.user_id);
+    if (role === "admin") return true;
+    const [students] = await db.query("SELECT student_id, user_id, class_id, section_id, status FROM students WHERE student_id = ? LIMIT 1", [studentId]);
+    const student = students[0];
+    if (!student || student.status !== "active") return false;
+    if (role === "student") return Number(student.user_id) === userId;
+    if (role === "parent") {
+        const [links] = await db.query("SELECT 1 FROM parent_students WHERE parent_user_id = ? AND student_id = ? LIMIT 1", [userId, studentId]);
+        return links.length > 0;
+    }
+    if (role === "teacher") {
+        const [assignments] = await db.query("SELECT 1 FROM teachers t INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id WHERE t.user_id = ? AND t.status = 'active' AND ts.class_id = ? AND ts.section_id = ? LIMIT 1", [userId, student.class_id, student.section_id]);
+        return assignments.length > 0;
+    }
+    return false;
+}
+
 
 // Get all results
 const getAllResults = async (req, res) => {
@@ -68,20 +115,40 @@ const getResultsByStudentId = async (req, res) => {
             });
         }
 
+        if (!(await canViewStudentResults(req, studentId))) {
+            return res.status(403).json({ success: false, message: "You are not authorized to view this student's results." });
+        }
+
         const results = await Result.getResultsByStudentId(studentId);
 
-        const publishedResults = results.filter(
+        let publishedResults = results.filter(
             result => result.result_status === 'published'
         );
 
-        res.status(200).json({
+        if (String(req.user?.role || '').toLowerCase() === 'teacher') {
+            const [assignments] = await db.query(
+                "SELECT ts.subject_id FROM teachers t INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id INNER JOIN students s ON s.class_id = ts.class_id AND s.section_id = ts.section_id WHERE t.user_id = ? AND t.status = 'active' AND s.student_id = ?",
+                [Number(req.user.user_id), studentId]
+            );
+            const allowedSubjects = new Set(assignments.map(row => Number(row.subject_id)));
+            publishedResults = publishedResults.filter(
+                result => allowedSubjects.has(Number(result.subject_id))
+            );
+        }
+
+        return res.status(200).json({
             success: true,
             data: publishedResults
         });
     } catch (error) {
         console.error("Get student results error:", error);
-
-        res.status(500).json({
+        if (error.code === "ER_NO_SUCH_TABLE") {
+            return res.status(503).json({
+                success: false,
+                message: "Parent-child access is not configured. Ask the administrator to link parent accounts."
+            });
+        }
+        return res.status(500).json({
             success: false,
             message: "Failed to retrieve student results."
         });
@@ -162,6 +229,10 @@ const createResult = async (req, res) => {
                 success: false,
                 message: "Grade point must be a valid non-negative number."
             });
+        }
+
+        if (!(await canManageStudentSubject(req, Number(exam_id), Number(student_id), Number(subject_id)))) {
+            return res.status(403).json({ success: false, message: "You are not assigned to this student's class and subject." });
         }
 
         const resultId = await Result.createResult({
@@ -252,6 +323,10 @@ const updateResult = async (req, res) => {
                 success: false,
                 message: "Grade point must be a valid non-negative number."
             });
+        }
+
+        if (!(await canManageStudentSubject(req, Number(student_id), Number(subject_id)))) {
+            return res.status(403).json({ success: false, message: "You are not assigned to this student's class and subject." });
         }
 
         const affectedRows = await Result.updateResult(resultId, {

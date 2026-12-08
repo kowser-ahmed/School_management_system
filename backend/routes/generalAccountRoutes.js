@@ -7,15 +7,16 @@ const {
     getLedgerByDateRange
 } = require("../controllers/generalAccountController");
 
-const { authenticateToken } = require("../middleware/authMiddleware");
+const {
+    authenticateToken,
+    authorizeRoles
+} = require("../middleware/authMiddleware");
 
-// General Accounts - Ledger
-router.get("/ledger", authenticateToken, getLedger);
+// Financial ledger and summaries are restricted to authorized finance roles.
+router.use(authenticateToken, authorizeRoles("admin", "accountant"));
 
-// General Accounts - Summary
-router.get("/summary", authenticateToken, getSummary);
-
-// General Accounts - Ledger by date range
-router.get("/ledger/date-range", authenticateToken, getLedgerByDateRange);
+router.get("/ledger", getLedger);
+router.get("/summary", getSummary);
+router.get("/ledger/date-range", getLedgerByDateRange);
 
 module.exports = router;

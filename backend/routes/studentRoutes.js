@@ -1,59 +1,28 @@
-
 const express = require("express");
+const router = express.Router();
 
 const {
-    getAllStudents,
-    getStudentById,
     createStudent,
     updateStudent,
     deleteStudent
 } = require("../controllers/studentController");
+const {
+    getVisibleStudents,
+    getVisibleStudentById
+} = require("../controllers/studentAccessController");
 
 const {
     authenticateToken,
     authorizePermission
 } = require("../middleware/authMiddleware");
 
-const router = express.Router();
+// Reads are filtered in the controller by the authenticated user's relationship.
+router.get("/", authenticateToken, getVisibleStudents);
+router.get("/:id", authenticateToken, getVisibleStudentById);
 
-// Get all students
-router.get(
-    "/",
-    authenticateToken,
-    authorizePermission("students:read"),
-    getAllStudents
-);
-
-// Get student by ID
-router.get(
-    "/:id",
-    authenticateToken,
-    authorizePermission("students:read"),
-    getStudentById
-);
-
-// Create student
-router.post(
-    "/",
-    authenticateToken,
-    authorizePermission("students:create"),
-    createStudent
-);
-
-// Update student
-router.put(
-    "/:id",
-    authenticateToken,
-    authorizePermission("students:update"),
-    updateStudent
-);
-
-// Delete student
-router.delete(
-    "/:id",
-    authenticateToken,
-    authorizePermission("students:delete"),
-    deleteStudent
-);
+// Student records can only be administered by users with explicit permissions.
+router.post("/", authenticateToken, authorizePermission("students:create"), createStudent);
+router.put("/:id", authenticateToken, authorizePermission("students:update"), updateStudent);
+router.delete("/:id", authenticateToken, authorizePermission("students:delete"), deleteStudent);
 
 module.exports = router;
