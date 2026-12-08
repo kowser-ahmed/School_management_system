@@ -42,6 +42,7 @@ test("Exam & Result integration: configure settings, save, update and validate s
         [`CI Test Exam ${suffix}`, classId, "2026", "completed"]
     );
     created.examId = examResult.insertId;
+    await db.query("INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)", [created.examId, classId]);
 
     const [studentOne] = await db.query(
         "INSERT INTO students (student_code, full_name, class_id, section_id, roll_number, status) VALUES (?, ?, ?, ?, ?, 'active')",
@@ -64,6 +65,7 @@ test("Exam & Result integration: configure settings, save, update and validate s
     ];
 
     const settings = await examSettingsModel.saveExamSettings(created.examId, {
+        class_id: classId,
         subject_id: created.subjectId,
         max_marks: 100,
         pass_marks: 33,
@@ -84,6 +86,7 @@ test("Exam & Result integration: configure settings, save, update and validate s
 
     await examSettingsModel.saveMarksBatch({
         examId: created.examId,
+        classId,
         subjectId: created.subjectId,
         sectionId: sectionOne.insertId,
         entries: [{
@@ -166,6 +169,7 @@ after(async () => {
             await db.query("DELETE FROM exam_mark_components WHERE exam_id = ?", [created.examId]);
             await db.query("DELETE FROM exam_grade_scales WHERE exam_id = ?", [created.examId]);
             await db.query("DELETE FROM exam_subject_settings WHERE exam_id = ?", [created.examId]);
+            await db.query("DELETE FROM exam_classes WHERE exam_id = ?", [created.examId]);
             await db.query("DELETE FROM exams WHERE exam_id = ?", [created.examId]);
         }
         if (created.studentIds.length) {
