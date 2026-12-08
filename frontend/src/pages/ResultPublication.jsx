@@ -82,7 +82,7 @@ function ResultPublication() {
             {examRows.map((exam) => (
               <tr key={`${exam.exam_id}-${exam.class_id}`}>
                 <td>{exam.exam_name}</td>
-                <td>{exam.class_name || classes?.find?.(item => Number(item.class_id) === Number(exam.class_id))?.class_name || exam.class_id}</td>
+                <td>{exam.class_name || exam.class_id}</td>
                 <td>{exam.academic_year}</td>
 
                 <td>
