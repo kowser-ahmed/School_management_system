@@ -8,12 +8,18 @@ const examSelect = `
    WHEN SUM(CASE WHEN ec.result_status = 'published' THEN 1 ELSE 0 END) = COUNT(DISTINCT ec.class_id) THEN 'published'
    WHEN SUM(CASE WHEN ec.result_status = 'published' THEN 1 ELSE 0 END) > 0 THEN 'partially_published'
    ELSE 'draft'
- END AS result_status,
- MAX(ec.published_at) AS published_at
+ END AS class_result_status,
+ MAX(ec.published_at) AS class_published_at
  FROM exams e LEFT JOIN exam_classes ec ON ec.exam_id=e.exam_id
  LEFT JOIN classes c ON c.class_id=ec.class_id
 `;
-const normalize = row => row && ({...row,class_ids:row.class_ids?row.class_ids.split(",").map(Number):(row.class_id?[Number(row.class_id)]:[]),class_names:row.class_names||""});
+const normalize = row => row && ({
+ ...row,
+ result_status: row.class_result_status || "draft",
+ published_at: row.class_published_at || null,
+ class_ids: row.class_ids ? row.class_ids.split(",").map(Number) : (row.class_id ? [Number(row.class_id)] : []),
+ class_names: row.class_names || ""
+});
 const getAllExams = async () => { const [rows]=await db.query(`${examSelect} GROUP BY e.exam_id ORDER BY e.exam_id DESC`); return rows.map(normalize); };
 const getExamById = async id => { const [rows]=await db.query(`${examSelect} WHERE e.exam_id=? GROUP BY e.exam_id`,[id]); return normalize(rows[0]); };
 const classIdsFor = data => [...new Set((Array.isArray(data.class_ids)&&data.class_ids.length?data.class_ids:[data.class_id]).map(Number).filter(id=>Number.isInteger(id)&&id>0))];
