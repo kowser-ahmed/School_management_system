@@ -1,6 +1,15 @@
 const Result = require("../models/resultModel");
 const db = require("../config/db");
 
+
+async function canManageStudentSubject(req, studentId, subjectId) {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role === 'admin') return true;
+    if (role !== 'teacher') return false;
+    const [rows] = await db.query("SELECT 1 FROM students s INNER JOIN teachers t ON t.user_id = ? AND t.status = 'active' INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id AND ts.class_id = s.class_id AND ts.section_id = s.section_id AND ts.subject_id = ? WHERE s.student_id = ? AND s.status = 'active' LIMIT 1", [Number(req.user.user_id), Number(subjectId), Number(studentId)]);
+    return rows.length > 0;
+}
+
 async function canViewStudentResults(req, studentId) {
     const role = String(req.user?.role || "").toLowerCase();
     const userId = Number(req.user?.user_id);
@@ -189,6 +198,10 @@ const createResult = async (req, res) => {
             });
         }
 
+        if (!(await canManageStudentSubject(req, Number(student_id), Number(subject_id)))) {
+            return res.status(403).json({ success: false, message: "You are not assigned to this student's class and subject." });
+        }
+
         const resultId = await Result.createResult({
             exam_id: Number(exam_id),
             student_id: Number(student_id),
@@ -277,6 +290,10 @@ const updateResult = async (req, res) => {
                 success: false,
                 message: "Grade point must be a valid non-negative number."
             });
+        }
+
+        if (!(await canManageStudentSubject(req, Number(student_id), Number(subject_id)))) {
+            return res.status(403).json({ success: false, message: "You are not assigned to this student's class and subject." });
         }
 
         const affectedRows = await Result.updateResult(resultId, {
