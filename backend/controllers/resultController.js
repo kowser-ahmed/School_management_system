@@ -104,11 +104,22 @@ const getResultsByStudentId = async (req, res) => {
 
         const results = await Result.getResultsByStudentId(studentId);
 
-        const publishedResults = results.filter(
+        let publishedResults = results.filter(
             result => result.result_status === 'published'
         );
 
-        res.status(200).json({
+        if (String(req.user?.role || '').toLowerCase() === 'teacher') {
+            const [assignments] = await db.query(
+                "SELECT ts.subject_id FROM teachers t INNER JOIN teacher_subjects ts ON ts.teacher_id = t.teacher_id INNER JOIN students s ON s.class_id = ts.class_id AND s.section_id = ts.section_id WHERE t.user_id = ? AND t.status = 'active' AND s.student_id = ?",
+                [Number(req.user.user_id), studentId]
+            );
+            const allowedSubjects = new Set(assignments.map(row => Number(row.subject_id)));
+            publishedResults = publishedResults.filter(
+                result => allowedSubjects.has(Number(result.subject_id))
+            );
+        }
+
+        return res.status(200).json({
             success: true,
             data: publishedResults
         });
