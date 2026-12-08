@@ -31,6 +31,7 @@ import Admission from './pages/Admission'
 import InstituteSettings from './pages/InstituteSettings'
 import Accessories from './pages/Accessories'
 import AIInsights from './pages/AIInsights'
+import GeneralAccounts from './pages/GeneralAccounts'
 
 
 // ================= MENU CONFIGURATION =================
@@ -214,6 +215,8 @@ function App() {
     group.items.map(item => item.name)
   )
 
+  const visibleMenu = user && !allowedMenus.includes(activeMenu) ? 'Dashboard' : activeMenu
+
   const displayRole = userRole
     ? userRole.charAt(0).toUpperCase() + userRole.slice(1)
     : 'User'
@@ -234,7 +237,7 @@ function App() {
       try {
         const response = await API.get('/auth/me')
         setUser(response.data.user)
-      } catch (error) {
+      } catch {
         sessionStorage.removeItem('token')
         setUser(null)
       } finally {
@@ -265,17 +268,10 @@ function App() {
     }
   }
 
-  // Keep active page valid when user changes
-  useEffect(() => {
-    if (user && !allowedMenus.includes(activeMenu)) {
-      setActiveMenu('Dashboard')
-    }
-  }, [user, activeMenu, allowedMenus])
-
   // ================= DASHBOARD STATISTICS =================
 
   useEffect(() => {
-    if (authLoading || !user || activeMenu !== 'Dashboard') {
+    if (authLoading || !user || visibleMenu !== 'Dashboard') {
       return
     }
 
@@ -340,7 +336,7 @@ function App() {
     return () => {
       isMounted = false
     }
-  }, [activeMenu, authLoading, user, canViewAcademicStats])
+  }, [visibleMenu, authLoading, user, canViewAcademicStats])
 
   // ================= LOADING =================
 
@@ -395,14 +391,14 @@ function App() {
                   <button
                     key={item.name}
                     className={`menu-item ${
-                      activeMenu === item.name ? 'active' : ''
+                      visibleMenu === item.name ? 'active' : ''
                     }`}
                     onClick={() => openPage(item.name)}
                   >
                     <span className="menu-icon">{item.icon}</span>
                     <span>{item.name}</span>
 
-                    {activeMenu === item.name && (
+                    {visibleMenu === item.name && (
                       <span className="active-indicator"></span>
                     )}
                   </button>
@@ -462,7 +458,7 @@ function App() {
 
           <div className="topbar-title">
             <div className="mobile-brand">EduManage</div>
-            <h2>{activeMenu}</h2>
+            <h2>{visibleMenu}</h2>
             <p>Welcome to your school management system</p>
           </div>
 
@@ -505,7 +501,7 @@ function App() {
 
         {/* ================= DASHBOARD ================= */}
 
-        {activeMenu === 'Dashboard' ? (
+        {visibleMenu === 'Dashboard' ? (
 
           // ================= STAFF DASHBOARD =================
 
@@ -932,111 +928,111 @@ function App() {
 
           )
 
-        ) : activeMenu === 'AI Insights' ? (
+        ) : visibleMenu === 'AI Insights' ? (
 
           <AIInsights userRole={userRole} />
 
-        ) : activeMenu === 'Students' ? (
+        ) : visibleMenu === 'Students' ? (
 
           <Students />
 
-        ) : activeMenu === 'Teachers' ? (
+        ) : visibleMenu === 'Teachers' ? (
 
           <Teachers />
 
-        ) : activeMenu === 'Teacher Assignment' ? (
+        ) : visibleMenu === 'Teacher Assignment' ? (
 
           <TeacherAssignment />
 
-        ) : activeMenu === 'Staff Management' ? (
+        ) : visibleMenu === 'Staff Management' ? (
 
           <Staff />
 
-        ) : activeMenu === 'Classes' ? (
+        ) : visibleMenu === 'Classes' ? (
 
           <Classes />
 
-        ) : activeMenu === 'Sections' ? (
+        ) : visibleMenu === 'Sections' ? (
 
           <Sections />
 
-        ) : activeMenu === 'Subjects' ? (
+        ) : visibleMenu === 'Subjects' ? (
 
           <Subjects />
 
-        ) : activeMenu === 'Examinations' ? (
+        ) : visibleMenu === 'Examinations' ? (
 
           <Examinations />
 
-        ) : activeMenu === 'Exam Schedule' ? (
+        ) : visibleMenu === 'Exam Schedule' ? (
 
           <ExamSchedule />
 
-        ) : activeMenu === 'Marks Entry' ? (
+        ) : visibleMenu === 'Marks Entry' ? (
 
           <MarksEntry />
 
-        ) : activeMenu === 'Grade & GPA' ? (
+        ) : visibleMenu === 'Grade & GPA' ? (
 
           <GradeGPA />
 
-        ) : activeMenu === 'Results' ? (
+        ) : visibleMenu === 'Results' ? (
 
           <Results />
 
-        ) : activeMenu === 'Result Publication' ? (
+        ) : visibleMenu === 'Result Publication' ? (
 
           <ResultPublication />
 
-        ) : activeMenu === 'Student Result' ? (
+        ) : visibleMenu === 'Student Result' ? (
 
           <StudentResult />
 
-        ) : activeMenu === 'Attendance' ? (
+        ) : visibleMenu === 'Attendance' ? (
 
           <StudentAttendance userRole={userRole} />
 
-        ) : activeMenu === 'Notices' ? (
+        ) : visibleMenu === 'Notices' ? (
 
           <Notices user={user} />
 
-        ) : activeMenu === 'Holidays' ? (
+        ) : visibleMenu === 'Holidays' ? (
 
           <Holidays user={user || { role: userRole }} />
 
-        ) : activeMenu === 'Class Routine' ? (
+        ) : visibleMenu === 'Class Routine' ? (
 
           <Routine userRole={userRole} />
 
-        ) : activeMenu === 'Fees & Accounts' ? (
+        ) : visibleMenu === 'Fees & Accounts' ? (
 
           <Accounts user={user} />
 
-        ) : activeMenu === 'Leave Management' ? (
+        ) : visibleMenu === 'Leave Management' ? (
 
           <Leave user={user} />
 
-        ) : activeMenu === 'General Accounts' ? (
+        ) : visibleMenu === 'General Accounts' ? (
 
           <GeneralAccounts />
 
-        ) : activeMenu === 'Online Admission' ? (
+        ) : visibleMenu === 'Online Admission' ? (
 
           <Admission />
 
-        ) : activeMenu === 'User Management' ? (
+        ) : visibleMenu === 'User Management' ? (
 
           <Users />
 
-        ) : activeMenu === "Accessories" ? (
+        ) : visibleMenu === "Accessories" ? (
 
           <Accessories user={user} />  
 
-        ) : activeMenu === 'Change Password' ? (
+        ) : visibleMenu === 'Change Password' ? (
 
           <ChangePassword onLogout={handleLogout} />
 
-        ) : activeMenu === 'Settings' ? (
+        ) : visibleMenu === 'Settings' ? (
 
           <InstituteSettings />
 
@@ -1048,7 +1044,7 @@ function App() {
 
               <div className="placeholder-icon">⚙</div>
 
-              <h2>{activeMenu} Management</h2>
+              <h2>{visibleMenu} Management</h2>
 
               <p>
                 This module will be developed with backend API integration.
