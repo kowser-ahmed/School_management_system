@@ -1,90 +1,109 @@
-
 import { useEffect, useState } from 'react'
 import API from '../api/axios'
 import './ExamModules.css'
 
-function StudentResult() {
-  const [results, setResults] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState('')
+function StudentResult({ userRole = 'student' }) {
+  const [students, setStudents] = useState([])
   const [studentId, setStudentId] = useState('')
+  const [results, setResults] = useState([])
+  const [loadingStudents, setLoadingStudents] = useState(true)
+  const [loadingResults, setLoadingResults] = useState(false)
+  const [message, setMessage] = useState('')
 
-  const fetchResults = async () => {
+  useEffect(() => {
+    let active = true
+    const loadLinkedStudents = async () => {
+      try {
+        setLoadingStudents(true)
+        const response = await API.get('/students')
+        const rows = response.data.data || []
+        if (!active) return
+        setStudents(rows)
+        if (rows.length === 1) setStudentId(String(rows[0].student_id))
+        if (rows.length === 0) setMessage(
+          userRole === 'parent'
+            ? 'No student is linked to this parent account yet. Please contact the administrator.'
+            : 'Your student profile is not linked to this login. Please contact the administrator.'
+        )
+      } catch (error) {
+        if (active) setMessage(error.response?.data?.message || 'Unable to load your student profile.')
+      } finally {
+        if (active) setLoadingStudents(false)
+      }
+    }
+    loadLinkedStudents()
+    return () => { active = false }
+  }, [userRole])
+
+  useEffect(() => {
     if (!studentId) {
-      setMessage('Please enter your Student ID.')
+      setResults([])
       return
     }
-
-    try {
-      setLoading(true)
-      setMessage('')
-      setResults([])
-
-      const response = await API.get(`/results/student/${studentId}`)
-
-      const data = response.data.data || []
-      const publishedResults = data.filter(
-        (result) => result.result_status === 'published'
-      )
-
-      setResults(publishedResults)
-
-      if (publishedResults.length === 0) {
-        setMessage('No published results found.')
+    let active = true
+    const loadResults = async () => {
+      try {
+        setLoadingResults(true)
+        setMessage('')
+        const response = await API.get(`/results/student/${studentId}`)
+        if (!active) return
+        const rows = response.data.data || []
+        const published = rows.filter(item => item.result_status === 'published')
+        setResults(published)
+        if (published.length === 0) setMessage('No published results are available for this student yet.')
+      } catch (error) {
+        if (active) setMessage(error.response?.data?.message || 'Failed to load published results.')
+      } finally {
+        if (active) setLoadingResults(false)
       }
-    } catch (error) {
-      setMessage(
-        error.response?.data?.message || 'Failed to load results.'
-      )
-    } finally {
-      setLoading(false)
     }
-  }
+    loadResults()
+    return () => { active = false }
+  }, [studentId])
 
- return (
-  <div className="exam-module-page">
-      <h2>Student Result View</h2>
+  const selectedStudent = students.find(item => String(item.student_id) === studentId)
 
-      <div>
-        <label>Student ID: </label>
-        <input
-          type="number"
-          value={studentId}
-          onChange={(e) => setStudentId(e.target.value)}
-          placeholder="Enter Student ID"
-        />
+  if (loadingStudents) return <div className="exam-module-page"><p>Loading student profile...</p></div>
 
-        <button onClick={fetchResults} disabled={loading}>
-          {loading ? 'Loading...' : 'View Result'}
-        </button>
-      </div>
-
-      {message && <p>{message}</p>}
-
-      {results.length > 0 && (
-        <table border="1" cellPadding="10" cellSpacing="0">
-          <thead>
-            <tr>
-              <th>Exam</th>
-              <th>Subject</th>
-              <th>Marks</th>
-              <th>Grade</th>
-              <th>Grade Point</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {results.map((result) => (
-              <tr key={result.result_id}>
-                <td>{result.exam_name}</td>
-                <td>{result.subject_name}</td>
-                <td>{result.marks}</td>
-                <td>{result.grade || 'Not calculated'}</td>
-                <td>{result.grade_point ?? 'Not calculated'}</td>
-              </tr>
+  return (
+    <div className="exam-module-page">
+      <h2>{userRole === 'parent' ? "Child's Results" : userRole === 'teacher' ? "Assigned Students' Results" : 'My Results'}</h2>
+      <p>Only published results for students available to your account are displayed.</p>
+      {students.length > 1 && (
+        <div style={{ margin: '16px 0' }}>
+          <label htmlFor="result-student">Select Student: </label>
+          <select id="result-student" value={studentId} onChange={event => setStudentId(event.target.value)}>
+            <option value="">Choose a student</option>
+            {students.map(student => (
+              <option key={student.student_id} value={student.student_id}>
+                {student.full_name} {student.roll_number ? `(Roll: ${student.roll_number})` : ''}
+              </option>
             ))}
-          </tbody>
-        </table>
+          </select>
+        </div>
+      )}
+      {selectedStudent && (
+        <div className="dashboard-card" style={{ padding: '14px 18px', margin: '12px 0' }}>
+          <strong>{selectedStudent.full_name}</strong>
+          <span> · Roll: {selectedStudent.roll_number ?? 'N/A'}</span>
+        </div>
+      )}
+      {message && <p role="status">{message}</p>}
+      {loadingResults && <p>Loading published results...</p>}
+      {!loadingResults && results.length > 0 && (
+        <div style={{ overflowX: 'auto' }}>
+          <table>
+            <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Grade Point</th></tr></thead>
+            <tbody>
+              {results.map(result => (
+                <tr key={result.result_id}>
+                  <td>{result.exam_name}</td><td>{result.subject_name}</td><td>{result.marks}</td>
+                  <td>{result.grade || 'Not calculated'}</td><td>{result.grade_point ?? 'Not calculated'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

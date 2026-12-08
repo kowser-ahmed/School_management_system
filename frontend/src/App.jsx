@@ -30,6 +30,8 @@ import Admission from './pages/Admission'
 
 import InstituteSettings from './pages/InstituteSettings'
 import Accessories from './pages/Accessories'
+import ParentStudentLinks from './pages/ParentStudentLinks'
+import AIInsights from './pages/AIInsights'
 
 
 // ================= MENU CONFIGURATION =================
@@ -40,10 +42,12 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
         { name: 'Teachers', icon: '♙' },
         { name: 'Staff Management', icon: '♟' },
         { name: 'Teacher Assignment', icon: '📚' },
+        { name: 'Parent–Student Linking', icon: '👨‍👩‍👧' },
         { name: 'Classes', icon: '▤' },
         { name: 'Sections', icon: '▣' },
         { name: 'Subjects', icon: '▧' },
@@ -85,11 +89,8 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
-        { name: 'Teachers', icon: '♙' },
-        { name: 'Classes', icon: '▤' },
-        { name: 'Sections', icon: '▣' },
-        { name: 'Subjects', icon: '▧' },
         { name: 'Notices', icon: '📢' },
         { name: 'Holidays', icon: '📅' }
       ]
@@ -99,7 +100,6 @@ const roleMenuGroups = {
       items: [
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
-        { name: 'Examinations', icon: '▤' },
         { name: 'Results', icon: '▥' }
       ]
     },
@@ -153,6 +153,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Results', icon: '▥' },
         { name: 'Notices', icon: '📢' },
@@ -172,6 +173,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
         { name: 'Results', icon: '▥' },
@@ -913,13 +915,20 @@ function App() {
                   <div className="ai-content">
                     <div className="ai-content-icon">✧</div>
 
-                    <strong>Smart insights are coming soon</strong>
+                    <strong>AI student analysis is available</strong>
 
                     <p>
-                      AI-powered student performance analysis,
-                      attendance anomaly detection and progress
-                      summaries will be available here.
+                      Review attendance patterns, published-result performance,
+                      progress summaries and ask the academic assistant.
                     </p>
+                    {allowedMenus.includes('AI Insights') && (
+                      <button
+                        className="welcome-button"
+                        onClick={() => openPage('AI Insights')}
+                      >
+                        Open AI Insights →
+                      </button>
+                    )}
                   </div>
 
                 </div>
@@ -937,6 +946,10 @@ function App() {
 
           )
 
+        ) : activeMenu === 'AI Insights' ? (
+
+          <AIInsights userRole={userRole} />
+
         ) : activeMenu === 'Students' ? (
 
           <Students />
@@ -944,6 +957,10 @@ function App() {
         ) : activeMenu === 'Teachers' ? (
 
           <Teachers />
+
+        ) : activeMenu === 'Parent–Student Linking' ? (
+
+          <ParentStudentLinks />
 
         ) : activeMenu === 'Teacher Assignment' ? (
 
@@ -983,7 +1000,7 @@ function App() {
 
         ) : activeMenu === 'Results' ? (
 
-          <Results />
+          ['student', 'parent', 'teacher'].includes(userRole) ? <StudentResult userRole={userRole} /> : <Results />
 
         ) : activeMenu === 'Result Publication' ? (
 

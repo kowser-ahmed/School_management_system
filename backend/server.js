@@ -37,6 +37,8 @@ const instituteSettingsRoutes = require("./routes/instituteSettingsRoutes");
 
 // General Accounts routes
 const generalAccountRoutes = require("./routes/generalAccountRoutes");
+const parentStudentRoutes = require("./routes/parentStudentRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 const app = express();
 
@@ -111,6 +113,8 @@ app.use("/api/institute-settings", instituteSettingsRoutes);
 
 // General Accounts
 app.use("/api/general-accounts", generalAccountRoutes);
+app.use("/api/parent-students", parentStudentRoutes);
+app.use("/api/ai", aiRoutes);
 
 const PORT = process.env.PORT || 5000;
 
