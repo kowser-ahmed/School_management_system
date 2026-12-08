@@ -1,107 +1,29 @@
 const db = require("../config/db");
-
-// Get all exams
-const getAllExams = async () => {
-    const [rows] = await db.query(
-        "SELECT * FROM exams ORDER BY exam_id DESC"
-    );
-    return rows;
+const examSelect = `
+ SELECT e.*, GROUP_CONCAT(DISTINCT ec.class_id ORDER BY ec.class_id) AS class_ids,
+ GROUP_CONCAT(DISTINCT c.class_name ORDER BY c.class_name SEPARATOR ', ') AS class_names
+ FROM exams e LEFT JOIN exam_classes ec ON ec.exam_id=e.exam_id
+ LEFT JOIN classes c ON c.class_id=ec.class_id
+`;
+const normalize = row => row && ({...row,class_ids:row.class_ids?row.class_ids.split(",").map(Number):(row.class_id?[Number(row.class_id)]:[]),class_names:row.class_names||""});
+const getAllExams = async () => { const [rows]=await db.query(`${examSelect} GROUP BY e.exam_id ORDER BY e.exam_id DESC`); return rows.map(normalize); };
+const getExamById = async id => { const [rows]=await db.query(`${examSelect} WHERE e.exam_id=? GROUP BY e.exam_id`,[id]); return normalize(rows[0]); };
+const classIdsFor = data => [...new Set((Array.isArray(data.class_ids)&&data.class_ids.length?data.class_ids:[data.class_id]).map(Number))];
+const createExam = async data => {
+ const ids=classIdsFor(data), conn=await db.getConnection();
+ try { await conn.beginTransaction(); const [r]=await conn.query(`INSERT INTO exams (exam_name,class_id,academic_year,start_date,end_date,status) VALUES (?,?,?,?,?,?)`,[data.exam_name,ids[0],data.academic_year,data.start_date,data.end_date,data.status]);
+ for(const id of ids) await conn.query("INSERT INTO exam_classes (exam_id,class_id) VALUES (?,?)",[r.insertId,id]);
+ await conn.commit(); return r.insertId;
+ } catch(e){await conn.rollback();throw e;} finally{conn.release();}
 };
-
-// Get exam by ID
-const getExamById = async (examId) => {
-    const [rows] = await db.query(
-        "SELECT * FROM exams WHERE exam_id = ?",
-        [examId]
-    );
-    return rows[0];
+const updateExam = async (id,data) => {
+ const ids=classIdsFor(data),conn=await db.getConnection();
+ try { await conn.beginTransaction(); const [r]=await conn.query(`UPDATE exams SET exam_name=?,class_id=?,academic_year=?,start_date=?,end_date=?,status=? WHERE exam_id=?`,[data.exam_name,ids[0],data.academic_year,data.start_date,data.end_date,data.status,id]);
+ if(r.affectedRows){await conn.query("DELETE FROM exam_classes WHERE exam_id=?",[id]);for(const classId of ids)await conn.query("INSERT INTO exam_classes (exam_id,class_id) VALUES (?,?)",[id,classId]);}
+ await conn.commit();return r.affectedRows;
+ }catch(e){await conn.rollback();throw e;}finally{conn.release();}
 };
-
-// Create a new exam
-const createExam = async (examData) => {
-    const [result] = await db.query(
-        `INSERT INTO exams
-        (exam_name, class_id, academic_year, start_date, end_date, status)
-        VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-            examData.exam_name,
-            examData.class_id,
-            examData.academic_year,
-            examData.start_date,
-            examData.end_date,
-            examData.status
-        ]
-    );
-
-    return result.insertId;
-};
-
-// Update exam
-const updateExam = async (examId, examData) => {
-    const [result] = await db.query(
-        `UPDATE exams
-        SET exam_name = ?,
-            class_id = ?,
-            academic_year = ?,
-            start_date = ?,
-            end_date = ?,
-            status = ?
-        WHERE exam_id = ?`,
-        [
-            examData.exam_name,
-            examData.class_id,
-            examData.academic_year,
-            examData.start_date,
-            examData.end_date,
-            examData.status,
-            examId
-        ]
-    );
-
-    return result.affectedRows;
-};
-
-// Delete exam
-const deleteExam = async (examId) => {
-    const [result] = await db.query(
-        "DELETE FROM exams WHERE exam_id = ?",
-        [examId]
-    );
-    return result.affectedRows;
-};
-// Publish exam result
-const publishExamResult = async (examId) => {
-    const [result] = await db.query(
-        `UPDATE exams
-         SET result_status = 'published',
-             published_at = NOW()
-         WHERE exam_id = ?`,
-        [examId]
-    );
-
-    return result.affectedRows;
-};
-
-// Unpublish exam result
-const unpublishExamResult = async (examId) => {
-    const [result] = await db.query(
-        `UPDATE exams
-         SET result_status = 'draft',
-             published_at = NULL
-         WHERE exam_id = ?`,
-        [examId]
-    );
-
-    return result.affectedRows;
-};
-
-module.exports = {
-    getAllExams,
-    getExamById,
-    createExam,
-    updateExam,
-    deleteExam,
-    publishExamResult,
-    unpublishExamResult
-};
-  
+const deleteExam = async id => {const [r]=await db.query("DELETE FROM exams WHERE exam_id=?",[id]);return r.affectedRows;};
+const publishExamResult = async id => {const [r]=await db.query("UPDATE exams SET result_status='published',published_at=NOW() WHERE exam_id=?",[id]);return r.affectedRows;};
+const unpublishExamResult = async id => {const [r]=await db.query("UPDATE exams SET result_status='draft',published_at=NULL WHERE exam_id=?",[id]);return r.affectedRows;};
+module.exports={getAllExams,getExamById,createExam,updateExam,deleteExam,publishExamResult,unpublishExamResult};
