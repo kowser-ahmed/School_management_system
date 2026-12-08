@@ -2,13 +2,10 @@
 -- Safe to re-run: existing records are retained and columns/keys are added only when absent.
 
 CREATE TABLE IF NOT EXISTS exam_classes (
-    exam_class_id INT AUTO_INCREMENT PRIMARY KEY,
     exam_id INT NOT NULL,
     class_id INT NOT NULL,
-    result_status ENUM('draft','published') DEFAULT 'draft',
-    published_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_exam_classes_exam_class (exam_id, class_id),
+    PRIMARY KEY (exam_id, class_id),
     CONSTRAINT fk_exam_classes_exam FOREIGN KEY (exam_id)
         REFERENCES exams(exam_id) ON DELETE CASCADE,
     CONSTRAINT fk_exam_classes_class FOREIGN KEY (class_id)
@@ -20,6 +17,29 @@ INSERT IGNORE INTO exam_classes (exam_id, class_id)
 SELECT exam_id, class_id
 FROM exams
 WHERE class_id IS NOT NULL;
+
+-- Result publication state belongs to the exam record.
+SET @ddl = (
+    SELECT IF(COUNT(*) = 0,
+        "ALTER TABLE exams ADD COLUMN result_status ENUM('draft','published') DEFAULT 'draft'",
+        'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'exams' AND COLUMN_NAME = 'result_status'
+);
+PREPARE exam_stmt FROM @ddl;
+EXECUTE exam_stmt;
+DEALLOCATE PREPARE exam_stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) = 0,
+        'ALTER TABLE exams ADD COLUMN published_at DATETIME NULL',
+        'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'exams' AND COLUMN_NAME = 'published_at'
+);
+PREPARE exam_stmt FROM @ddl;
+EXECUTE exam_stmt;
+DEALLOCATE PREPARE exam_stmt;
 
 -- Add schedule class_id only when it does not already exist.
 SET @ddl = (
