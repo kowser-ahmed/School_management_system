@@ -1,7 +1,7 @@
 const db = require("../config/db");
 
 const selectSql = `
-    SELECT r.routine_id, r.class_id, c.class_name, r.section_id,
+    SELECT DISTINCT r.routine_id, r.class_id, c.class_name, r.section_id,
            r.subject_id, s.subject_name, r.teacher_id,
            t.full_name AS teacher_name, r.day_of_week,
            r.start_time, r.end_time, r.room
