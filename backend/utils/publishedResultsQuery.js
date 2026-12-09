@@ -6,9 +6,13 @@
 const buildPublishedResultsQuery = ({
     hasExamClasses = false,
     hasResultClassId = false,
-    hasExamResultStatus = false
+    hasExamResultStatus = false,
+    hasExamSubjectSettings = false,
+    hasSettingsClassId = false
 } = {}) => {
     let publicationJoin = "";
+    let settingsJoin = "";
+    let maxMarksSelect = "NULL AS max_marks";
     let publicationFilter;
 
     if (hasExamClasses && hasResultClassId) {
@@ -22,11 +26,22 @@ const buildPublishedResultsQuery = ({
         publicationFilter = "e.status = 'published'";
     }
 
+    if (hasExamSubjectSettings) {
+        const classMatch = hasSettingsClassId
+            ? ` AND ess.class_id = ${hasResultClassId ? "r.class_id" : "e.class_id"}`
+            : "";
+        settingsJoin = `
+            LEFT JOIN exam_subject_settings ess
+              ON ess.exam_id = r.exam_id
+             AND ess.subject_id = r.subject_id${classMatch}`;
+        maxMarksSelect = "ess.max_marks AS max_marks";
+    }
+
     return `SELECT r.marks, r.grade, r.grade_point, r.exam_id,
-                   e.exam_name, e.start_date, sub.subject_name
+                   e.exam_name, e.start_date, sub.subject_name, ${maxMarksSelect}
             FROM results r
             INNER JOIN exams e ON e.exam_id = r.exam_id
-            INNER JOIN subjects sub ON sub.subject_id = r.subject_id${publicationJoin}
+            INNER JOIN subjects sub ON sub.subject_id = r.subject_id${publicationJoin}${settingsJoin}
             WHERE r.student_id = ? AND ${publicationFilter}
             ORDER BY e.start_date DESC, r.result_id DESC`;
 };
