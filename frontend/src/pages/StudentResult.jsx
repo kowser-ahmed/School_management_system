@@ -5,6 +5,7 @@ import './ExamModules.css'
 function StudentResult({ userRole = 'student' }) {
   const [students, setStudents] = useState([])
   const [studentId, setStudentId] = useState('')
+  const [searchInput, setSearchInput] = useState('')
   const [results, setResults] = useState([])
   const [loadingStudents, setLoadingStudents] = useState(true)
   const [loadingResults, setLoadingResults] = useState(false)
@@ -63,13 +64,33 @@ function StudentResult({ userRole = 'student' }) {
 
   const selectedStudent = students.find(item => String(item.student_id) === studentId)
 
+  const handleStudentSearch = event => {
+    event.preventDefault()
+    const value = searchInput.trim()
+    if (!/^\\d+$/.test(value)) {
+      setMessage('Enter a valid Student ID.')
+      setResults([])
+      return
+    }
+    setStudentId(value)
+  }
+
   if (loadingStudents) return <div className="exam-module-page"><p>Loading student profile...</p></div>
 
   return (
     <div className="exam-module-page">
       <h2>{userRole === 'parent' ? "Child's Results" : userRole === 'teacher' ? "Assigned Students' Results" : 'My Results'}</h2>
       <p>Only published results for students available to your account are displayed.</p>
-      {students.length > 1 && (
+      {userRole === 'admin' && (
+        <form onSubmit={handleStudentSearch} style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap', margin: '16px 0' }}>
+          <div>
+            <label htmlFor="student-result-id">Student ID</label>
+            <input id="student-result-id" type="text" inputMode="numeric" value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Enter Student ID" required />
+          </div>
+          <button type="submit" disabled={loadingResults}>Search Published Results</button>
+        </form>
+      )}
+      {students.length > 1 && userRole !== 'admin' && (
         <div style={{ margin: '16px 0' }}>
           <label htmlFor="result-student">Select Student: </label>
           <select id="result-student" value={studentId} onChange={event => setStudentId(event.target.value)}>
