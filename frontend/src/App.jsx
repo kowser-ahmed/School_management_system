@@ -20,6 +20,7 @@ import ResultPublication from './pages/ResultPublication'
 import StudentResult from './pages/StudentResult'
 import StudentAttendance from './pages/StudentAttendance'
 import Accounts from './pages/Accounts'
+import GeneralAccounts from './pages/GeneralAccounts'
 import TeacherAssignment from './pages/TeacherAssignment'
 import Results from './pages/Results'
 import Leave from './pages/Leave'
@@ -30,6 +31,8 @@ import Admission from './pages/Admission'
 
 import InstituteSettings from './pages/InstituteSettings'
 import Accessories from './pages/Accessories'
+import ParentStudentLinks from './pages/ParentStudentLinks'
+import AIInsights from './pages/AIInsights'
 
 
 // ================= MENU CONFIGURATION =================
@@ -40,10 +43,12 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
         { name: 'Teachers', icon: '♙' },
         { name: 'Staff Management', icon: '♟' },
         { name: 'Teacher Assignment', icon: '📚' },
+        { name: 'Parent–Student Linking', icon: '👨‍👩‍👧' },
         { name: 'Classes', icon: '▤' },
         { name: 'Sections', icon: '▣' },
         { name: 'Subjects', icon: '▧' },
@@ -68,7 +73,7 @@ const roleMenuGroups = {
       title: 'MANAGEMENT',
       items: [
         { name: 'User Management', icon: '♙' },
-        { name: 'Fees & Accounts', icon: '৳' },
+        { name: 'Fees & Accounts', icon: '💳' },
         { name: 'Leave Management', icon: '📝' },
         { name: 'General Accounts', icon: '💰' },
         { name: 'Online Admission', icon: '📝' },
@@ -85,11 +90,8 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Students', icon: '♟' },
-        { name: 'Teachers', icon: '♙' },
-        { name: 'Classes', icon: '▤' },
-        { name: 'Sections', icon: '▣' },
-        { name: 'Subjects', icon: '▧' },
         { name: 'Notices', icon: '📢' },
         { name: 'Holidays', icon: '📅' }
       ]
@@ -99,7 +101,6 @@ const roleMenuGroups = {
       items: [
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
-        { name: 'Examinations', icon: '▤' },
         { name: 'Results', icon: '▥' }
       ]
     },
@@ -134,7 +135,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
-        { name: 'Fees & Accounts', icon: '৳' },
+        { name: 'Fees & Accounts', icon: '💳' },
         { name: 'Notices', icon: '📢' },
         { name: 'Holidays', icon: '📅' },
         { name: 'General Accounts', icon: '💰' }
@@ -153,6 +154,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Results', icon: '▥' },
         { name: 'Notices', icon: '📢' },
@@ -172,10 +174,11 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
+        { name: 'AI Insights', icon: '✦' },
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
         { name: 'Results', icon: '▥' },
-        { name: 'Fees & Accounts', icon: '৳' },
+        { name: 'Fees & Accounts', icon: '💳' },
         { name: 'Notices', icon: '📢' },
         { name: 'Holidays', icon: '📅' }
       ]
@@ -191,6 +194,290 @@ const roleMenuGroups = {
 
 // ================= APP =================
 
+
+function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus, refreshToken, onRefresh }) {
+  const [analytics, setAnalytics] = useState({ admissions: [], payments: [], fees: [] })
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const fetchAnalytics = async () => {
+      setLoadingAnalytics(true)
+      const requests = await Promise.allSettled([
+        API.get('/admissions'),
+        API.get('/accounts/payments'),
+        API.get('/accounts/student-fees')
+      ])
+
+      if (!isMounted) return
+
+      const getRows = (result) => (
+        result.status === 'fulfilled' && Array.isArray(result.value?.data?.data)
+          ? result.value.data.data
+          : []
+      )
+
+      setAnalytics({
+        admissions: getRows(requests[0]),
+        payments: getRows(requests[1]),
+        fees: getRows(requests[2])
+      })
+      setLoadingAnalytics(false)
+    }
+
+    fetchAnalytics()
+    return () => { isMounted = false }
+  }, [refreshToken])
+
+  const admissionStatuses = ['pending', 'approved', 'rejected', 'enrolled'].map((status) => ({
+    label: status.charAt(0).toUpperCase() + status.slice(1),
+    value: analytics.admissions.filter((item) => String(item.status || '').toLowerCase() === status).length
+  }))
+  const maxAdmissionCount = Math.max(...admissionStatuses.map((item) => item.value), 1)
+
+  const paymentMonths = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date()
+    date.setDate(1)
+    date.setMonth(date.getMonth() - (5 - index))
+    return {
+      key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+      label: date.toLocaleDateString('en', { month: 'short' }),
+      value: 0
+    }
+  })
+
+  analytics.payments.forEach((payment) => {
+    const date = new Date(payment.payment_date)
+    if (Number.isNaN(date.getTime())) return
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    const month = paymentMonths.find((item) => item.key === key)
+    if (month) month.value += Number(payment.amount) || 0
+  })
+  const maxPaymentAmount = Math.max(...paymentMonths.map((item) => item.value), 1)
+  const totalPaid = analytics.fees.reduce((sum, fee) => sum + (Number(fee.paid_amount) || 0), 0)
+  const totalOutstanding = analytics.fees.reduce((sum, fee) => sum + Math.max(Number(fee.outstanding) || ((Number(fee.due_amount) || 0) - (Number(fee.paid_amount) || 0)), 0), 0)
+  const feeBase = totalPaid + totalOutstanding
+
+  const maxValue = Math.max(
+    ...stats.map((item) => Number(item.value) || 0),
+    1
+  )
+
+  const quickActions = [
+    { name: 'Students', icon: '♟', color: 'blue', description: 'Manage student records' },
+    { name: 'Teachers', icon: '♙', color: 'green', description: 'Manage teaching staff' },
+    { name: 'Attendance', icon: '✓', color: 'orange', description: 'View attendance' },
+    { name: 'Examinations', icon: '▤', color: 'purple', description: 'Manage examinations' },
+    { name: 'Fees & Accounts', icon: '💳', color: 'green', description: 'Review fee records' },
+    { name: 'AI Insights', icon: '✦', color: 'purple', description: 'View school insights' }
+  ].filter((item) => allowedMenus.includes(item.name))
+
+  return (
+    <div className="dashboard-content admin-dashboard">
+      <section className="admin-welcome">
+        <div className="admin-welcome-copy">
+          <span className="admin-eyebrow">ADMINISTRATOR WORKSPACE</span>
+          <h1>Good to see you, {user?.full_name || 'Admin'}!</h1>
+          <p>Here is a clear overview of your school. Choose a module to manage daily operations.</p>
+          <div className="admin-welcome-meta">
+            <span className="admin-live-indicator"><i /> Live school records</span>
+            <span>{new Date().toLocaleDateString('en-BD', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </div>
+        </div>
+        <div className="admin-welcome-art" aria-hidden="true">
+          <div className="admin-art-ring admin-art-ring-one" />
+          <div className="admin-art-ring admin-art-ring-two" />
+          <div className="admin-art-icon">🏫</div>
+        </div>
+      </section>
+
+      <section className="admin-section">
+        <div className="admin-section-heading">
+          <div>
+            <span className="admin-section-kicker">AT A GLANCE</span>
+            <h2>School overview</h2>
+            <p>Current records from your school management system</p>
+          </div>
+          <button type="button" className="admin-refresh-button" onClick={onRefresh} disabled={loadingStats || loadingAnalytics}>
+            {loadingStats || loadingAnalytics ? 'Refreshing…' : '↻ Refresh data'}
+          </button>
+        </div>
+
+        <div className="admin-kpi-grid">
+          {stats.map((stat) => (
+            <article className="admin-kpi-card" key={stat.title}>
+              <div className={`admin-kpi-icon ${stat.color}`}>{stat.icon}</div>
+              <div className="admin-kpi-copy">
+                <span>{stat.title}</span>
+                <strong>{loadingStats ? '—' : Number(stat.value).toLocaleString()}</strong>
+                <small>Registered records</small>
+              </div>
+              <span className="admin-kpi-accent" />
+            </article>
+          ))}
+          {!loadingStats && stats.length === 0 && (
+            <div className="admin-empty-note">School statistics are currently unavailable.</div>
+          )}
+        </div>
+      </section>
+
+      <section className="admin-dashboard-grid">
+        <article className="admin-panel admin-chart-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>School records comparison</h3>
+              <p>Current totals by category · live database values</p>
+            </div>
+            <span className="admin-chart-mark">▥</span>
+          </div>
+
+          {loadingStats ? (
+            <div className="admin-chart-empty">Loading school records…</div>
+          ) : stats.length ? (
+            <div className="admin-bar-chart" role="img" aria-label="Horizontal bar chart comparing current student, teacher, class and subject record totals">
+              {stats.map((stat) => {
+                const value = Number(stat.value) || 0
+                const width = value > 0 ? Math.max((value / maxValue) * 100, 2) : 0
+                return (
+                  <div className="admin-bar-row" key={stat.title}>
+                    <div className="admin-bar-label">
+                      <span>{stat.title.replace('Total ', '')}</span>
+                      <strong>{value.toLocaleString()}</strong>
+                    </div>
+                    <div className="admin-bar-track">
+                      <span className={`admin-bar-fill ${stat.color}`} style={{ width: `${width}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="admin-chart-empty">No school records are available to display yet.</div>
+          )}
+          <div className="admin-chart-footnote">This chart compares current totals only; it does not represent historical growth.</div>
+        </article>
+
+        <article className="admin-panel admin-actions-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Quick access</h3>
+              <p>Go directly to a management module</p>
+            </div>
+            <span className="admin-chart-mark">↗</span>
+          </div>
+          <div className="admin-quick-links">
+            {quickActions.map((item) => (
+              <button type="button" className="admin-quick-link" key={item.name} onClick={() => openPage(item.name)}>
+                <span className={`admin-quick-icon ${item.color}`}>{item.icon}</span>
+                <span className="admin-quick-copy">
+                  <strong>{item.name}</strong>
+                  <small>{item.description}</small>
+                </span>
+                <b>›</b>
+              </button>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="admin-analytics-grid">
+        <article className="admin-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Admission application status</h3>
+              <p>Current applications by status · live records</p>
+            </div>
+            <span className="admin-chart-mark">▤</span>
+          </div>
+          {loadingAnalytics ? (
+            <div className="admin-chart-empty">Loading admission data…</div>
+          ) : analytics.admissions.length ? (
+            <div className="admin-analytics-bars">
+              {admissionStatuses.map((item) => (
+                <div className="admin-analytics-row" key={item.label}>
+                  <div className="admin-bar-label"><span>{item.label}</span><strong>{item.value}</strong></div>
+                  <div className="admin-bar-track"><span className={`admin-analytics-fill ${item.label.toLowerCase()}`} style={{ width: `${(item.value / maxAdmissionCount) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="admin-chart-empty">No admission applications available yet.</div>
+          )}
+        </article>
+
+        <article className="admin-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Monthly fee collection</h3>
+              <p>Payments received in the last six months</p>
+            </div>
+            <span className="admin-chart-mark">💳</span>
+          </div>
+          {loadingAnalytics ? (
+            <div className="admin-chart-empty">Loading payment data…</div>
+          ) : analytics.payments.length ? (
+            <div className="admin-analytics-bars">
+              {paymentMonths.map((item) => (
+                <div className="admin-analytics-row" key={item.key}>
+                  <div className="admin-bar-label">
+                    <span>{item.label}</span>
+                    <strong>💳{item.value.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</strong>
+                  </div>
+                  <div className="admin-bar-track"><span className="admin-analytics-fill collection" style={{ width: `${(item.value / maxPaymentAmount) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="admin-chart-empty">No payment records available yet.</div>
+          )}
+        </article>
+
+        <article className="admin-panel admin-fee-summary-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Fee collection summary</h3>
+              <p>Paid and outstanding amounts from assigned student fees</p>
+            </div>
+            <span className="admin-chart-mark">💳</span>
+          </div>
+          {loadingAnalytics ? (
+            <div className="admin-chart-empty">Loading fee summary…</div>
+          ) : analytics.fees.length ? (
+            <>
+              <div className="admin-fee-total">💳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}<small> collected</small></div>
+              <div className="admin-fee-progress">
+                <span className="admin-fee-paid" style={{ width: `${feeBase ? (totalPaid / feeBase) * 100 : 0}%` }} />
+                <span className="admin-fee-outstanding" style={{ width: `${feeBase ? (totalOutstanding / feeBase) * 100 : 0}%` }} />
+              </div>
+              <div className="admin-fee-legend">
+                <span><i className="paid" /> Paid: 💳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
+                <span><i className="outstanding" /> Outstanding: 💳{totalOutstanding.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
+              </div>
+            </>
+          ) : (
+            <div className="admin-chart-empty">No assigned student fee records available yet.</div>
+          )}
+        </article>
+      </section>
+
+      <section className="admin-bottom-strip">
+        <div className="admin-bottom-icon">✓</div>
+        <div>
+          <strong>All key modules in one place</strong>
+          <p>Your access is based on the Admin role. Use the sidebar for the complete set of management features.</p>
+        </div>
+        <span className="admin-role-chip">ADMIN</span>
+      </section>
+
+      <footer className="dashboard-footer">
+        <span>© 2026 EduManage School Management System</span>
+        <span>Admin Portal</span>
+      </footer>
+    </div>
+  )
+}
+
 function App() {
   const [activeMenu, setActiveMenu] = useState('Dashboard')
   const [user, setUser] = useState(null)
@@ -198,6 +485,7 @@ function App() {
 
   const [stats, setStats] = useState([])
   const [loadingStats, setLoadingStats] = useState(false)
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0)
 
   // ================= USER ROLE =================
 
@@ -335,7 +623,7 @@ function App() {
     return () => {
       isMounted = false
     }
-  }, [activeMenu, authLoading, user, canViewAcademicStats])
+  }, [activeMenu, authLoading, user, canViewAcademicStats, dashboardRefreshKey])
 
   // ================= LOADING =================
 
@@ -504,7 +792,19 @@ function App() {
 
           // ================= STAFF DASHBOARD =================
 
-          userRole === 'staff' ? (
+          userRole === 'admin' ? (
+
+            <AdminDashboard
+              user={user}
+              stats={stats}
+              loadingStats={loadingStats}
+              openPage={openPage}
+              allowedMenus={allowedMenus}
+              refreshToken={dashboardRefreshKey}
+              onRefresh={() => setDashboardRefreshKey((value) => value + 1)}
+            />
+
+          ) : userRole === 'staff' ? (
 
             <div className="dashboard-content">
 
@@ -764,7 +1064,7 @@ function App() {
                         className="quick-action"
                         onClick={() => openPage('Fees & Accounts')}
                       >
-                        <span className="quick-action-icon orange">৳</span>
+                        <span className="quick-action-icon orange">💳</span>
                         <span>
                           <strong>Fees & Accounts</strong>
                           <small>Manage accounts</small>
@@ -778,7 +1078,7 @@ function App() {
                         className="quick-action"
                         onClick={() => openPage('Fees & Accounts')}
                       >
-                        <span className="quick-action-icon orange">৳</span>
+                        <span className="quick-action-icon orange">💳</span>
                         <span>
                           <strong>Fees & Accounts</strong>
                           <small>View your fees and payments</small>
@@ -913,13 +1213,20 @@ function App() {
                   <div className="ai-content">
                     <div className="ai-content-icon">✧</div>
 
-                    <strong>Smart insights are coming soon</strong>
+                    <strong>AI student analysis is available</strong>
 
                     <p>
-                      AI-powered student performance analysis,
-                      attendance anomaly detection and progress
-                      summaries will be available here.
+                      Review attendance patterns, published-result performance,
+                      progress summaries and ask the academic assistant.
                     </p>
+                    {allowedMenus.includes('AI Insights') && (
+                      <button
+                        className="welcome-button"
+                        onClick={() => openPage('AI Insights')}
+                      >
+                        Open AI Insights →
+                      </button>
+                    )}
                   </div>
 
                 </div>
@@ -937,6 +1244,10 @@ function App() {
 
           )
 
+        ) : activeMenu === 'AI Insights' ? (
+
+          <AIInsights userRole={userRole} />
+
         ) : activeMenu === 'Students' ? (
 
           <Students />
@@ -944,6 +1255,10 @@ function App() {
         ) : activeMenu === 'Teachers' ? (
 
           <Teachers />
+
+        ) : activeMenu === 'Parent–Student Linking' ? (
+
+          <ParentStudentLinks />
 
         ) : activeMenu === 'Teacher Assignment' ? (
 
@@ -983,7 +1298,7 @@ function App() {
 
         ) : activeMenu === 'Results' ? (
 
-          <Results />
+          ['student', 'parent', 'teacher'].includes(userRole) ? <StudentResult userRole={userRole} /> : <Results />
 
         ) : activeMenu === 'Result Publication' ? (
 
@@ -991,7 +1306,7 @@ function App() {
 
         ) : activeMenu === 'Student Result' ? (
 
-          <StudentResult />
+          <StudentResult userRole={userRole} />
 
         ) : activeMenu === 'Attendance' ? (
 

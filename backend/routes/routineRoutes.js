@@ -2,25 +2,29 @@ const express = require("express");
 const router = express.Router();
 
 const {
-    getAllRoutines,
-    getRoutineById,
     createRoutine,
     updateRoutine,
     deleteRoutine
 } = require("../controllers/routineController");
+const {
+    getVisibleRoutines,
+    getVisibleRoutineById
+} = require("../controllers/routineAccessController");
 
-// Get all routines
-router.get("/", getAllRoutines);
-// Get routine by ID
-router.get("/:id", getRoutineById);
+const {
+    authenticateToken,
+    authorizeRoles
+} = require("../middleware/authMiddleware");
 
-// Create routine
-router.post("/", createRoutine);
+router.use(authenticateToken);
 
-// Update routine
-router.put("/:id", updateRoutine);
+// Reads are restricted to the user's own class/section or teaching assignment.
+router.get("/", authorizeRoles("admin", "teacher", "student", "parent"), getVisibleRoutines);
+router.get("/:id", authorizeRoles("admin", "teacher", "student", "parent"), getVisibleRoutineById);
 
-// Delete routine
-router.delete("/:id", deleteRoutine);
+// Only administrators may change school-wide routines.
+router.post("/", authorizeRoles("admin"), createRoutine);
+router.put("/:id", authorizeRoles("admin"), updateRoutine);
+router.delete("/:id", authorizeRoles("admin"), deleteRoutine);
 
 module.exports = router;

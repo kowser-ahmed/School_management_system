@@ -7,70 +7,29 @@ const {
     getResultsByExamId,
     createResult,
     updateResult,
-    deleteResult
+    deleteResult,
+    deleteClassResults
 } = require("../controllers/resultController");
 
 const {
     authenticateToken,
-    authorizePermission
+    authorizePermission,
+    authorizeRoles
 } = require("../middleware/authMiddleware");
 
 const router = express.Router();
+router.use(authenticateToken);
 
-// Get all results
-router.get(
-    "/",
-    authenticateToken,
-    authorizePermission("results:read"),
-    getAllResults
-);
+// Bulk result lists and exam-wide results are restricted to administrators.
+// Student/parent/teacher access must use the student-scoped endpoint.
+router.get("/", authorizeRoles("admin"), getAllResults);
+router.get("/:id", authorizeRoles("admin"), getResultById);
+router.get("/student/:studentId", authorizePermission("results:read"), getResultsByStudentId);
+router.get("/exam/:examId", authorizeRoles("admin"), getResultsByExamId);
+router.delete("/exam/:examId/class", authorizeRoles("admin"), deleteClassResults);
 
-// Get result by ID
-router.get(
-    "/:id",
-    authenticateToken,
-    authorizePermission("results:read"),
-    getResultById
-);
-
-// Get results by student ID
-router.get(
-    "/student/:studentId",
-    authenticateToken,
-    authorizePermission("results:read"),
-    getResultsByStudentId
-);
-
-// Get results by exam ID
-router.get(
-    "/exam/:examId",
-    authenticateToken,
-    authorizePermission("results:read"),
-    getResultsByExamId
-);
-
-// Create result
-router.post(
-    "/",
-    authenticateToken,
-    authorizePermission("results:create"),
-    createResult
-);
-
-// Update result
-router.put(
-    "/:id",
-    authenticateToken,
-    authorizePermission("results:update"),
-    updateResult
-);
-
-// Delete result
-router.delete(
-    "/:id",
-    authenticateToken,
-    authorizePermission("results:delete"),
-    deleteResult
-);
+router.post("/", authorizePermission("results:create"), createResult);
+router.put("/:id", authorizePermission("results:update"), updateResult);
+router.delete("/:id", authorizeRoles("admin"), deleteResult);
 
 module.exports = router;

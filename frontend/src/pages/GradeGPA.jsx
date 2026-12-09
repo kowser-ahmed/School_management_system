@@ -1,172 +1,134 @@
-
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import API from '../api/axios'
 import './ExamModules.css'
-function GradeGPA() {
+
+export default function GradeGPA() {
   const [exams, setExams] = useState([])
+  const [classes, setClasses] = useState([])
   const [results, setResults] = useState([])
   const [examId, setExamId] = useState('')
+  const [classId, setClassId] = useState('')
   const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    loadExams()
+    Promise.all([API.get('/exams'), API.get('/classes')])
+      .then(([examResponse, classResponse]) => {
+        setExams(examResponse.data.data || [])
+        setClasses(classResponse.data.data || [])
+      })
+      .catch(error => setMessage(error.response?.data?.message || 'Failed to load examination data.'))
   }, [])
 
-  const loadExams = async () => {
-    try {
-      const response = await API.get('/exams')
-      setExams(response.data.data || [])
-    } catch (error) {
-      console.error(error)
-      setMessage('Failed to load examinations.')
-    }
-  }
+  const selectedExam = exams.find(item => String(item.exam_id) === String(examId))
+  const assignedIds = useMemo(() => {
+    if (!selectedExam) return []
+    const raw = Array.isArray(selectedExam.class_ids)
+      ? selectedExam.class_ids
+      : typeof selectedExam.class_ids === 'string'
+        ? selectedExam.class_ids.split(',')
+        : selectedExam.class_id != null ? [selectedExam.class_id] : []
+    return [...new Set(raw.map(Number).filter(id => Number.isInteger(id) && id > 0))]
+  }, [selectedExam])
+  const assignedClasses = classes.filter(item => assignedIds.includes(Number(item.class_id)))
 
-  const calculateGrade = (marks) => {
-    if (marks >= 80) return { grade: 'A+', point: 5.00 }
-    if (marks >= 70) return { grade: 'A', point: 4.00 }
-    if (marks >= 60) return { grade: 'A-', point: 3.50 }
-    if (marks >= 50) return { grade: 'B', point: 3.00 }
-    if (marks >= 40) return { grade: 'C', point: 2.00 }
-    if (marks >= 33) return { grade: 'D', point: 1.00 }
-
-    return { grade: 'F', point: 0.00 }
-  }
+  const studentSummaries = useMemo(() => {
+    const grouped = new Map()
+    results.forEach(item => {
+      const key = String(item.student_id)
+      if (!grouped.has(key)) grouped.set(key, {
+        student_id: item.student_id,
+        full_name: item.full_name,
+        roll_number: item.roll_number,
+        total_points: 0,
+        subject_count: 0,
+        failed: false
+      })
+      const row = grouped.get(key)
+      if (item.grade_point !== null && item.grade_point !== undefined) {
+        row.total_points += Number(item.grade_point)
+        row.subject_count += 1
+      }
+      if (String(item.grade || '').toUpperCase() === 'F' || String(item.remarks || '').toLowerCase() === 'fail') {
+        row.failed = true
+      }
+    })
+    return [...grouped.values()].map(row => ({
+      ...row,
+      gpa: row.subject_count ? (row.total_points / row.subject_count).toFixed(2) : 'N/A'
+    }))
+  }, [results])
 
   const loadResults = async () => {
-    if (!examId) {
-      setMessage('Please select an examination.')
+    if (!examId || !classId) {
+      setMessage('Please select an examination and class.')
       return
     }
-
+    setLoading(true)
+    setMessage('')
     try {
-      const response = await API.get(`/results/exam/${examId}`)
-      const data = response.data.data || []
-
-      const updatedResults = data.map(item => {
-        const calculated = calculateGrade(Number(item.marks))
-
-        return {
-          ...item,
-          calculated_grade: calculated.grade,
-          calculated_point: calculated.point
-        }
-      })
-
-      setResults(updatedResults)
-      setMessage('')
+      const response = await API.get(`/results/exam/${examId}`, { params: { class_id: classId } })
+      setResults(response.data.data || [])
+      if (!(response.data.data || []).length) setMessage('No results found for this examination and class.')
     } catch (error) {
-      console.error(error)
-      setMessage('Failed to load results.')
-    }
-  }
-
-  const saveGrades = async () => {
-    try {
-      for (const item of results) {
-        await API.put(`/results/${item.result_id}`, {
-          exam_id: item.exam_id,
-          student_id: item.student_id,
-          subject_id: item.subject_id,
-          marks: item.marks,
-          grade: item.calculated_grade,
-          grade_point: item.calculated_point,
-          remarks: item.calculated_grade === 'F' ? 'Fail' : 'Pass'
-        })
-      }
-
-      setMessage('Grades and GPA saved successfully.')
-      loadResults()
-    } catch (error) {
-      console.error(error)
-      setMessage(
-        error.response?.data?.message || 'Failed to save grades.'
-      )
+      setMessage(error.response?.data?.message || 'Failed to load results.')
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
     <div className="dashboard-content">
       <div className="dashboard-section-heading">
-        <div>
-          <h2>Grade & GPA Calculation</h2>
-          <p>Calculate and manage student grades.</p>
-        </div>
+        <div><h2>Grade & GPA Report</h2><p>View grades calculated from each class's configured grading scale.</p></div>
       </div>
-
-      {message && <p>{message}</p>}
-
-      <div className="dashboard-card" style={{ padding: '24px' }}>
+      {message && <p role="status">{message}</p>}
+      <div className="dashboard-card" style={{ padding: 24 }}>
         <h3>Select Examination</h3>
-
-        <select
-          value={examId}
-          onChange={e => setExamId(e.target.value)}
-        >
-          <option value="">Select Examination</option>
-
-          {exams.map(exam => (
-            <option key={exam.exam_id} value={exam.exam_id}>
-              {exam.exam_name}
-            </option>
-          ))}
-        </select>
-
-        <button onClick={loadResults} style={{ marginLeft: '12px' }}>
-          Load Results
-        </button>
-      </div>
-
-      <div
-        className="dashboard-card"
-        style={{ padding: '24px', marginTop: '24px' }}
-      >
-        <h3>Student Grade Sheet</h3>
-
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%' }}>
-            <thead>
-              <tr>
-                <th>Student Name</th>
-                <th>Roll</th>
-                <th>Subject</th>
-                <th>Marks</th>
-                <th>Grade</th>
-                <th>Grade Point</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {results.length === 0 ? (
-                <tr>
-                  <td colSpan="6">No results loaded.</td>
-                </tr>
-              ) : (
-                results.map(item => (
-                  <tr key={item.result_id}>
-                    <td>{item.full_name}</td>
-                    <td>{item.roll_number}</td>
-                    <td>{item.subject_name}</td>
-                    <td>{item.marks}</td>
-                    <td>{item.calculated_grade}</td>
-                    <td>{item.calculated_point.toFixed(2)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 16 }}>
+          <label>Examination
+            <select value={examId} onChange={event => { setExamId(event.target.value); setClassId(''); setResults([]) }}>
+              <option value="">Select Examination</option>
+              {exams.map(exam => <option key={exam.exam_id} value={exam.exam_id}>{exam.exam_name} — {exam.academic_year || ''}</option>)}
+            </select>
+          </label>
+          <label>Class
+            <select value={classId} onChange={event => { setClassId(event.target.value); setResults([]) }} disabled={!examId}>
+              <option value="">Select Class</option>
+              {assignedClasses.map(item => <option key={item.class_id} value={item.class_id}>{item.class_name}</option>)}
+            </select>
+          </label>
         </div>
-
-        <button
-          onClick={saveGrades}
-          disabled={results.length === 0}
-          style={{ marginTop: '20px' }}
-        >
-          Save Grades & GPA
+        <button type="button" onClick={loadResults} disabled={loading || !examId || !classId} style={{ marginTop: 16 }}>
+          {loading ? 'Loading...' : 'Load Grade & GPA'}
         </button>
       </div>
+
+      {results.length > 0 && <>
+        <div className="dashboard-card" style={{ padding: 24, marginTop: 20 }}>
+          <h3>Student GPA Summary</h3>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%' }}>
+              <thead><tr><th>Student</th><th>Roll</th><th>Subjects Graded</th><th>GPA (Average)</th><th>Status</th></tr></thead>
+              <tbody>{studentSummaries.map(student => <tr key={student.student_id}>
+                <td>{student.full_name}</td><td>{student.roll_number ?? '-'}</td><td>{student.subject_count}</td><td>{student.gpa}</td><td>{student.failed ? 'Fail' : 'Pass'}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p><small>GPA shown here is the arithmetic average of the saved subject grade points for this exam. A student with any F grade is marked Fail.</small></p>
+        </div>
+        <div className="dashboard-card" style={{ padding: 24, marginTop: 20 }}>
+          <h3>Subject-wise Grade Sheet</h3>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%' }}>
+              <thead><tr><th>Student</th><th>Roll</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Grade Point</th><th>Remarks</th></tr></thead>
+              <tbody>{results.map(item => <tr key={item.result_id}>
+                <td>{item.full_name}</td><td>{item.roll_number ?? '-'}</td><td>{item.subject_name}</td><td>{item.marks}</td><td>{item.grade || '-'}</td><td>{item.grade_point == null ? '-' : Number(item.grade_point).toFixed(2)}</td><td>{item.remarks || '-'}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+      </>}
     </div>
   )
 }
-
-export default GradeGPA

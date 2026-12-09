@@ -22,6 +22,8 @@ const userRoutes = require("./routes/userRoutes");
 const examRoutes = require("./routes/examRoutes");
 const examScheduleRoutes = require("./routes/examScheduleRoutes");
 const resultRoutes = require("./routes/resultRoutes");
+const examSettingsRoutes = require("./routes/examSettingsRoutes");
+const batchResultRoutes = require("./routes/batchResultRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
 const teacherAssignmentRoutes = require("./routes/teacherAssignmentRoutes");
 const accessoriesRoutes = require("./routes/accessoriesRoutes");
@@ -37,6 +39,8 @@ const instituteSettingsRoutes = require("./routes/instituteSettingsRoutes");
 
 // General Accounts routes
 const generalAccountRoutes = require("./routes/generalAccountRoutes");
+const parentStudentRoutes = require("./routes/parentStudentRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 const app = express();
 
@@ -92,6 +96,8 @@ app.use("/api/subjects", subjectRoutes);
 app.use("/api/exams", examRoutes);
 app.use("/api/exam-schedules", examScheduleRoutes);
 app.use("/api/results", resultRoutes);
+app.use("/api/exam-settings", examSettingsRoutes);
+app.use("/api/results/batch", batchResultRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/teacher-assignments", teacherAssignmentRoutes);
 app.use("/api/accounts", accountsRoutes);
@@ -111,6 +117,8 @@ app.use("/api/institute-settings", instituteSettingsRoutes);
 
 // General Accounts
 app.use("/api/general-accounts", generalAccountRoutes);
+app.use("/api/parent-students", parentStudentRoutes);
+app.use("/api/ai", aiRoutes);
 
 const PORT = process.env.PORT || 5000;
 

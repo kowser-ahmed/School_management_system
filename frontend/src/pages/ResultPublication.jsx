@@ -25,7 +25,9 @@ function ResultPublication() {
     fetchExams()
   }, [])
 
-  const handlePublication = async (examId, action) => {
+  const examRows = exams.flatMap(exam => (exam.class_details || []).map(detail => ({ ...exam, ...detail })))
+
+  const handlePublication = async (examId, classId, action) => {
     const actionText = action === 'publish' ? 'publish' : 'unpublish'
 
     if (!window.confirm(`Are you sure you want to ${actionText} this result?`)) {
@@ -35,7 +37,7 @@ function ResultPublication() {
     try {
       setMessage('')
 
-      await API.put(`/exams/${examId}/${action}`)
+      await API.put(`/exams/${examId}/${action}`, { class_id: classId })
 
       setMessage(
         action === 'publish'
@@ -51,6 +53,18 @@ function ResultPublication() {
     }
   }
 
+  const handleDeleteResults = async (examId, classId, examName, className) => {
+    if (!window.confirm(`Delete all recorded results for ${examName} — ${className}? This cannot be undone.`)) return
+    try {
+      setMessage('')
+      await API.delete(`/results/exam/${examId}/class`, { data: { class_id: classId } })
+      setMessage('Class results deleted successfully.')
+      await fetchExams()
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to delete class results.')
+    }
+  }
+
   if (loading) {
     return <p>Loading exams...</p>
   }
@@ -61,13 +75,14 @@ function ResultPublication() {
 
       {message && <p>{message}</p>}
 
-      {exams.length === 0 ? (
+      {examRows.length === 0 ? (
         <p>No exams found.</p>
       ) : (
         <table border="1" cellPadding="10" cellSpacing="0">
           <thead>
             <tr>
               <th>Exam Name</th>
+              <th>Class</th>
               <th>Academic Year</th>
               <th>Result Status</th>
               <th>Published At</th>
@@ -76,9 +91,10 @@ function ResultPublication() {
           </thead>
 
           <tbody>
-            {exams.map((exam) => (
-              <tr key={exam.exam_id}>
+            {examRows.map((exam) => (
+              <tr key={`${exam.exam_id}-${exam.class_id}`}>
                 <td>{exam.exam_name}</td>
+                <td>{exam.class_name || exam.class_id}</td>
                 <td>{exam.academic_year}</td>
 
                 <td>
@@ -95,7 +111,7 @@ function ResultPublication() {
                   {exam.result_status === 'published' ? (
                     <button
                       onClick={() =>
-                        handlePublication(exam.exam_id, 'unpublish')
+                        handlePublication(exam.exam_id, exam.class_id, 'unpublish')
                       }
                     >
                       Unpublish
@@ -103,12 +119,19 @@ function ResultPublication() {
                   ) : (
                     <button
                       onClick={() =>
-                        handlePublication(exam.exam_id, 'publish')
+                        handlePublication(exam.exam_id, exam.class_id, 'publish')
                       }
                     >
                       Publish
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteResults(exam.exam_id, exam.class_id, exam.exam_name, exam.class_name || `Class ${exam.class_id}`)}
+                    style={{ marginLeft: 8 }}
+                  >
+                    Delete Results
+                  </button>
                 </td>
               </tr>
             ))}

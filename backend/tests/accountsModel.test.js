@@ -541,12 +541,43 @@ test("getPayslipById returns undefined for missing payslip", async () => {
 test("markPayslipPaid updates payslip status", async () => {
     setupModel();
 
-    mockDb.query = async () => [{ affectedRows: 1 }, []];
+    let queryCalls = 0;
+    mockDb.getConnection = async () => ({
+        query: async (sql) => {
+            queryCalls++;
+
+            if (sql.includes("SELECT p.*, u.full_name")) {
+                return [[{
+                    payslip_id: 1,
+                    status: "generated",
+                    net_salary: 25000,
+                    full_name: "Test Teacher",
+                    user_id: 7,
+                    salary_month: "2026-11"
+                }], []];
+            }
+
+            if (sql.includes("UPDATE payslips")) {
+                return [{ affectedRows: 1 }, []];
+            }
+
+            if (sql.includes("INSERT INTO expenses")) {
+                return [{ affectedRows: 1 }, []];
+            }
+
+            return [[], []];
+        },
+        beginTransaction: async () => {},
+        commit: async () => {},
+        rollback: async () => {},
+        release: () => {}
+    });
 
     assert.equal(
         await accountsModel.markPayslipPaid(1, "2026-11-15"),
         1
     );
+    assert.equal(queryCalls, 3);
 
     restoreModel();
 });
