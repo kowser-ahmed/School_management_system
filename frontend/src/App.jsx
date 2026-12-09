@@ -256,7 +256,6 @@ function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus, ref
   })
   const maxPaymentAmount = Math.max(...paymentMonths.map((item) => item.value), 1)
   const totalPaid = analytics.fees.reduce((sum, fee) => sum + (Number(fee.paid_amount) || 0), 0)
-  const totalDue = analytics.fees.reduce((sum, fee) => sum + (Number(fee.due_amount) || 0), 0)
   const totalOutstanding = analytics.fees.reduce((sum, fee) => sum + Math.max(Number(fee.outstanding) || ((Number(fee.due_amount) || 0) - (Number(fee.paid_amount) || 0)), 0), 0)
   const feeBase = totalPaid + totalOutstanding
 
