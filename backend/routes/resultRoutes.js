@@ -7,7 +7,8 @@ const {
     getResultsByExamId,
     createResult,
     updateResult,
-    deleteResult
+    deleteResult,
+    deleteClassResults
 } = require("../controllers/resultController");
 
 const {
@@ -25,6 +26,7 @@ router.get("/", authorizeRoles("admin"), getAllResults);
 router.get("/:id", authorizeRoles("admin"), getResultById);
 router.get("/student/:studentId", authorizePermission("results:read"), getResultsByStudentId);
 router.get("/exam/:examId", authorizeRoles("admin"), getResultsByExamId);
+router.delete("/exam/:examId/class", authorizeRoles("admin"), deleteClassResults);
 
 router.post("/", authorizePermission("results:create"), createResult);
 router.put("/:id", authorizePermission("results:update"), updateResult);
