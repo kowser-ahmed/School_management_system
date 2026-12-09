@@ -187,6 +187,16 @@ function AIInsights({ userRole = '' }) {
               {insights.performanceRisk.latest_exam_grade_point != null && (
                 <p><b>Latest exam grade point:</b> {insights.performanceRisk.latest_exam_grade_point}</p>
               )}
+              {insights.performanceRisk.risk_factors?.length > 0 && (
+                <div className="ai-risk-factors">
+                  <b>Risk factors:</b>
+                  <ul>
+                    {insights.performanceRisk.risk_factors.map((factor, index) => (
+                      <li key={index}>{factor}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </InsightCard>
 
             <InsightCard title="Attendance Anomaly Detection" status={insights.attendanceAnomaly.status}>
@@ -197,6 +207,15 @@ function AIInsights({ userRole = '' }) {
                   ? 'No records'
                   : insights.attendance.attendance_percentage + '%'}
               </p>
+              <p>
+                <b>Records:</b> {insights.attendance.total_records}
+                {' · '}Present: {insights.attendance.present_records ?? 0}
+                {' · '}Absent: {insights.attendance.absent_records ?? 0}
+                {' · '}Late: {insights.attendance.late_records ?? 0}
+              </p>
+              {insights.attendanceAnomaly.status === 'insufficient_data' && (
+                <p><b>More records needed:</b> {insights.attendanceAnomaly.records_needed}</p>
+              )}
               {insights.attendanceAnomaly.recent_attendance != null && (
                 <p><b>Recent attendance:</b> {insights.attendanceAnomaly.recent_attendance}%</p>
               )}
@@ -204,12 +223,15 @@ function AIInsights({ userRole = '' }) {
 
             <InsightCard title="Automatic Progress Report" status={insights.progressReport.status}>
               <p>{insights.progressReport.summary}</p>
+              {insights.progressReport.average_percentage != null && (
+                <p><b>Average percentage:</b> {insights.progressReport.average_percentage}%</p>
+              )}
               <p><b>Recommendation:</b> {insights.progressReport.recommendation}</p>
               {insights.progressReport.subject_averages?.length > 0 && (
                 <p>
                   <b>Subject average marks:</b>{' '}
                   {insights.progressReport.subject_averages
-                    .map((item) => item.subject_name + ' (' + item.average_marks + ')')
+                    .map((item) => item.subject_name + ' (' + item.average_marks + ' marks' + (item.average_percentage == null ? '' : ', ' + item.average_percentage + '%') + ')')
                     .join(', ')}
                 </p>
               )}
