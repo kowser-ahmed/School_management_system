@@ -6,7 +6,8 @@ const getResultById=async id=>{const [rows]=await db.query("SELECT * FROM result
 const getResultsByStudentId=async id=>{const [rows]=await db.query(`SELECT r.*,sub.subject_name,e.exam_name,c.class_name,ec.result_status,ec.published_at
  FROM results r JOIN subjects sub ON r.subject_id=sub.subject_id JOIN exams e ON r.exam_id=e.exam_id
  JOIN exam_classes ec ON ec.exam_id=r.exam_id AND ec.class_id=r.class_id JOIN classes c ON c.class_id=r.class_id
- WHERE r.student_id=? ORDER BY e.start_date DESC`,[id]);return rows;};
+ WHERE r.student_id=? AND ec.result_status='published' AND e.is_archived=0
+ ORDER BY e.start_date DESC`,[id]);return rows;};
 const getResultsByExamId=async(examId,classId)=>{const params=[examId];let filter="";if(classId){filter=" AND r.class_id=?";params.push(classId);}
  const [rows]=await db.query(`SELECT r.*,st.full_name,st.roll_number,sub.subject_name,c.class_name
  FROM results r JOIN students st ON r.student_id=st.student_id JOIN subjects sub ON r.subject_id=sub.subject_id
