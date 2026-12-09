@@ -425,6 +425,23 @@ const deleteResult = async (req, res) => {
     }
 };
 
+const deleteClassResults = async (req, res) => {
+    const examId = Number(req.params.examId);
+    const classId = Number(req.body?.class_id);
+    if (!Number.isInteger(examId) || examId <= 0 || !Number.isInteger(classId) || classId <= 0) {
+        return res.status(400).json({ success: false, message: "Valid exam and class IDs are required." });
+    }
+    try {
+        const [assignment] = await db.query("SELECT 1 FROM exam_classes WHERE exam_id=? AND class_id=? LIMIT 1", [examId, classId]);
+        if (!assignment.length) return res.status(404).json({ success: false, message: "This class is not assigned to the selected exam." });
+        const deleted = await Result.deleteClassResults(examId, classId);
+        return res.status(200).json({ success: true, message: deleted ? "Class results deleted successfully." : "No results found for this exam and class.", data: { deleted } });
+    } catch (error) {
+        console.error("Delete class results error:", error);
+        return res.status(500).json({ success: false, message: "Failed to delete class results." });
+    }
+};
+
 module.exports = {
     getAllResults,
     getResultById,
@@ -432,5 +449,6 @@ module.exports = {
     getResultsByExamId,
     createResult,
     updateResult,
-    deleteResult
+    deleteResult,
+    deleteClassResults
 };
