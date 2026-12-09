@@ -194,6 +194,145 @@ const roleMenuGroups = {
 
 // ================= APP =================
 
+
+function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus }) {
+  const maxValue = Math.max(
+    ...stats.map((item) => Number(item.value) || 0),
+    1
+  )
+
+  const quickActions = [
+    { name: 'Students', icon: '♟', color: 'blue', description: 'Manage student records' },
+    { name: 'Teachers', icon: '♙', color: 'green', description: 'Manage teaching staff' },
+    { name: 'Attendance', icon: '✓', color: 'orange', description: 'View attendance' },
+    { name: 'Examinations', icon: '▤', color: 'purple', description: 'Manage examinations' },
+    { name: 'Fees & Accounts', icon: '৳', color: 'green', description: 'Review fee records' },
+    { name: 'AI Insights', icon: '✦', color: 'purple', description: 'View school insights' }
+  ].filter((item) => allowedMenus.includes(item.name))
+
+  return (
+    <div className="dashboard-content admin-dashboard">
+      <section className="admin-welcome">
+        <div className="admin-welcome-copy">
+          <span className="admin-eyebrow">ADMINISTRATOR WORKSPACE</span>
+          <h1>Good to see you, {user?.full_name || 'Admin'}!</h1>
+          <p>Here is a clear overview of your school. Choose a module to manage daily operations.</p>
+          <div className="admin-welcome-meta">
+            <span className="admin-live-indicator"><i /> Live school records</span>
+            <span>{new Date().toLocaleDateString('en-BD', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </div>
+        </div>
+        <div className="admin-welcome-art" aria-hidden="true">
+          <div className="admin-art-ring admin-art-ring-one" />
+          <div className="admin-art-ring admin-art-ring-two" />
+          <div className="admin-art-icon">🏫</div>
+        </div>
+      </section>
+
+      <section className="admin-section">
+        <div className="admin-section-heading">
+          <div>
+            <span className="admin-section-kicker">AT A GLANCE</span>
+            <h2>School overview</h2>
+            <p>Current records from your school management system</p>
+          </div>
+          <span className="admin-data-label"><i /> Connected data</span>
+        </div>
+
+        <div className="admin-kpi-grid">
+          {stats.map((stat) => (
+            <article className="admin-kpi-card" key={stat.title}>
+              <div className={`admin-kpi-icon ${stat.color}`}>{stat.icon}</div>
+              <div className="admin-kpi-copy">
+                <span>{stat.title}</span>
+                <strong>{loadingStats ? '—' : Number(stat.value).toLocaleString()}</strong>
+                <small>Registered records</small>
+              </div>
+              <span className="admin-kpi-accent" />
+            </article>
+          ))}
+          {!loadingStats && stats.length === 0 && (
+            <div className="admin-empty-note">School statistics are currently unavailable.</div>
+          )}
+        </div>
+      </section>
+
+      <section className="admin-dashboard-grid">
+        <article className="admin-panel admin-chart-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>School records comparison</h3>
+              <p>Current totals by category · live database values</p>
+            </div>
+            <span className="admin-chart-mark">▥</span>
+          </div>
+
+          {loadingStats ? (
+            <div className="admin-chart-empty">Loading school records…</div>
+          ) : stats.length ? (
+            <div className="admin-bar-chart" role="img" aria-label="Horizontal bar chart comparing current student, teacher, class and subject record totals">
+              {stats.map((stat) => {
+                const value = Number(stat.value) || 0
+                const width = value > 0 ? Math.max((value / maxValue) * 100, 2) : 0
+                return (
+                  <div className="admin-bar-row" key={stat.title}>
+                    <div className="admin-bar-label">
+                      <span>{stat.title.replace('Total ', '')}</span>
+                      <strong>{value.toLocaleString()}</strong>
+                    </div>
+                    <div className="admin-bar-track">
+                      <span className={`admin-bar-fill ${stat.color}`} style={{ width: `${width}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="admin-chart-empty">No school records are available to display yet.</div>
+          )}
+          <div className="admin-chart-footnote">This chart compares current totals only; it does not represent historical growth.</div>
+        </article>
+
+        <article className="admin-panel admin-actions-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Quick access</h3>
+              <p>Go directly to a management module</p>
+            </div>
+            <span className="admin-chart-mark">↗</span>
+          </div>
+          <div className="admin-quick-links">
+            {quickActions.map((item) => (
+              <button type="button" className="admin-quick-link" key={item.name} onClick={() => openPage(item.name)}>
+                <span className={`admin-quick-icon ${item.color}`}>{item.icon}</span>
+                <span className="admin-quick-copy">
+                  <strong>{item.name}</strong>
+                  <small>{item.description}</small>
+                </span>
+                <b>›</b>
+              </button>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="admin-bottom-strip">
+        <div className="admin-bottom-icon">✓</div>
+        <div>
+          <strong>All key modules in one place</strong>
+          <p>Your access is based on the Admin role. Use the sidebar for the complete set of management features.</p>
+        </div>
+        <span className="admin-role-chip">ADMIN</span>
+      </section>
+
+      <footer className="dashboard-footer">
+        <span>© 2026 EduManage School Management System</span>
+        <span>Admin Portal</span>
+      </footer>
+    </div>
+  )
+}
+
 function App() {
   const [activeMenu, setActiveMenu] = useState('Dashboard')
   const [user, setUser] = useState(null)
@@ -507,7 +646,7 @@ function App() {
 
           // ================= STAFF DASHBOARD =================
 
-          userRole === 'staff' ? (
+          userRole === 'admin' ? (\n\n            <AdminDashboard\n              user={user}\n              stats={stats}\n              loadingStats={loadingStats}\n              openPage={openPage}\n              allowedMenus={allowedMenus}\n            />\n\n          ) : userRole === 'staff' ? (
 
             <div className="dashboard-content">
 
