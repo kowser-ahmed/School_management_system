@@ -56,7 +56,8 @@ async function getMetrics(studentId) {
     hasResultClassId: hasColumn('results', 'class_id'),
     hasExamResultStatus: hasColumn('exams', 'result_status'),
     hasExamSubjectSettings: ['exam_id', 'subject_id', 'max_marks'].every(column => hasColumn('exam_subject_settings', column)),
-    hasSettingsClassId: hasColumn('exam_subject_settings', 'class_id')
+    hasSettingsClassId: hasColumn('exam_subject_settings', 'class_id'),
+    hasExamClassId: hasColumn('exams', 'class_id')
   });
   const [resultRows] = await db.query(resultQuery, [studentId]);
   const total = attendanceRows.length;
