@@ -8,7 +8,8 @@ const buildPublishedResultsQuery = ({
     hasResultClassId = false,
     hasExamResultStatus = false,
     hasExamSubjectSettings = false,
-    hasSettingsClassId = false
+    hasSettingsClassId = false,
+    hasExamClassId = false
 } = {}) => {
     let publicationJoin = "";
     let settingsJoin = "";
@@ -27,8 +28,9 @@ const buildPublishedResultsQuery = ({
     }
 
     if (hasExamSubjectSettings) {
-        const classMatch = hasSettingsClassId
-            ? ` AND ess.class_id = ${hasResultClassId ? "r.class_id" : "e.class_id"}`
+        const classReference = hasResultClassId ? "r.class_id" : (hasExamClassId ? "e.class_id" : null);
+        const classMatch = hasSettingsClassId && classReference
+            ? ` AND ess.class_id = ${classReference}`
             : "";
         settingsJoin = `
             LEFT JOIN exam_subject_settings ess
