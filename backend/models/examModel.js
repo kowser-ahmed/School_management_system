@@ -29,7 +29,7 @@ const normalize = row => row && ({
    return Array.isArray(details)?details.filter(item=>item&&item.class_id!=null):[];
  })()
 });
-const getAllExams = async () => { const [rows]=await db.query(`${examSelect} GROUP BY e.exam_id ORDER BY e.exam_id DESC`); return rows.map(normalize); };
+const getAllExams = async () => { const [rows]=await db.query(`${examSelect} WHERE e.is_archived=0 AND e.merged_into_exam_id IS NULL GROUP BY e.exam_id ORDER BY e.exam_id DESC`); return rows.map(normalize); };
 const getExamById = async id => { const [rows]=await db.query(`${examSelect} WHERE e.exam_id=? GROUP BY e.exam_id`,[id]); return normalize(rows[0]); };
 const classIdsFor = data => [...new Set((Array.isArray(data.class_ids)&&data.class_ids.length?data.class_ids:[data.class_id]).map(Number).filter(id=>Number.isInteger(id)&&id>0))];
 const createExam = async data => {
@@ -42,7 +42,8 @@ const createExam = async data => {
   // Dates are schedule metadata, not identity: adding another class must reuse
   // the same exam even when its date range differs.
   const [existing]=await conn.query(`SELECT exam_id FROM exams
-   WHERE LOWER(TRIM(exam_name))=LOWER(TRIM(?))
+   WHERE is_archived=0 AND merged_into_exam_id IS NULL
+   AND LOWER(TRIM(exam_name))=LOWER(TRIM(?))
    AND COALESCE(TRIM(academic_year),'')=COALESCE(TRIM(?),'')
    ORDER BY exam_id ASC LIMIT 1 FOR UPDATE`,
    [data.exam_name,data.academic_year||""]);
@@ -74,7 +75,8 @@ const updateExam = async (id,data) => {
   await conn.commit();return r.affectedRows;
  }catch(error){await conn.rollback();throw error;}finally{conn.release();}
 };
-const deleteExam = async id => {const [r]=await db.query("DELETE FROM exams WHERE exam_id=?",[id]);return r.affectedRows;};
+// Archive exams instead of hard-deleting them so linked schedules, marks, settings and published results remain intact.
+const deleteExam = async id => {const [r]=await db.query("UPDATE exams SET is_archived=1 WHERE exam_id=? AND is_archived=0",[id]);return r.affectedRows;};
 const publishExamResult = async id => {
  const [exists]=await db.query("SELECT exam_id FROM exams WHERE exam_id=? LIMIT 1",[id]);
  if(!exists.length) return 0;
