@@ -646,7 +646,17 @@ function App() {
 
           // ================= STAFF DASHBOARD =================
 
-          userRole === 'admin' ? (\n\n            <AdminDashboard\n              user={user}\n              stats={stats}\n              loadingStats={loadingStats}\n              openPage={openPage}\n              allowedMenus={allowedMenus}\n            />\n\n          ) : userRole === 'staff' ? (
+          userRole === 'admin' ? (
+
+            <AdminDashboard
+              user={user}
+              stats={stats}
+              loadingStats={loadingStats}
+              openPage={openPage}
+              allowedMenus={allowedMenus}
+            />
+
+          ) : userRole === 'staff' ? (
 
             <div className="dashboard-content">
 
