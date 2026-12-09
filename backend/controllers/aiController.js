@@ -45,7 +45,8 @@ async function getMetrics(studentId) {
      WHERE TABLE_SCHEMA = DATABASE()
        AND ((TABLE_NAME = 'exam_classes' AND COLUMN_NAME IN ('exam_id', 'class_id', 'result_status'))
          OR (TABLE_NAME = 'results' AND COLUMN_NAME = 'class_id')
-         OR (TABLE_NAME = 'exams' AND COLUMN_NAME = 'result_status'))`
+         OR (TABLE_NAME = 'exams' AND COLUMN_NAME IN ('result_status', 'class_id'))
+         OR (TABLE_NAME = 'exam_subject_settings' AND COLUMN_NAME IN ('exam_id', 'class_id', 'subject_id', 'max_marks')))`
   );
   const hasColumn = (table, column) => schemaColumns.some(
     item => item.TABLE_NAME === table && item.COLUMN_NAME === column
@@ -53,12 +54,17 @@ async function getMetrics(studentId) {
   const resultQuery = buildPublishedResultsQuery({
     hasExamClasses: ['exam_id', 'class_id', 'result_status'].every(column => hasColumn('exam_classes', column)),
     hasResultClassId: hasColumn('results', 'class_id'),
-    hasExamResultStatus: hasColumn('exams', 'result_status')
+    hasExamResultStatus: hasColumn('exams', 'result_status'),
+    hasExamSubjectSettings: ['exam_id', 'subject_id', 'max_marks'].every(column => hasColumn('exam_subject_settings', column)),
+    hasSettingsClassId: hasColumn('exam_subject_settings', 'class_id')
   });
   const [resultRows] = await db.query(resultQuery, [studentId]);
   const total = attendanceRows.length;
-  const present = attendanceRows.filter(x => ["present","late"].includes(x.status)).length;
-  const attendancePct = total ? Number((present/total*100).toFixed(1)) : null;
+  const normalizedStatus = value => String(value || "").trim().toLowerCase();
+  const present = attendanceRows.filter(x => ["present", "late"].includes(normalizedStatus(x.status))).length;
+  const absent = attendanceRows.filter(x => normalizedStatus(x.status) === "absent").length;
+  const late = attendanceRows.filter(x => normalizedStatus(x.status) === "late").length;
+  const attendancePct = total ? Number((present / total * 100).toFixed(1)) : null;
 
   const examMap = new Map();
   for (const row of resultRows) {
@@ -77,41 +83,109 @@ async function getMetrics(studentId) {
   const overallGradePoint=allGradePoints.length?Number((allGradePoints.reduce((a,b)=>a+b,0)/allGradePoints.length).toFixed(2)):null;
 
   let performanceRisk;
-  if (overallGradePoint===null || attendancePct===null || exams.filter(x=>x.averageGradePoint!==null).length<2) {
-    performanceRisk={status:"insufficient_data",message:"At least two published exams with grade points and recorded attendance are needed for a meaningful performance risk indicator. Raw marks alone are not treated as percentages because the database does not store maximum marks."};
+  const gpExams = exams.filter(x => x.averageGradePoint !== null);
+  if (overallGradePoint === null || attendancePct === null || gpExams.length < 2) {
+    performanceRisk = {
+      status: "insufficient_data",
+      overall_grade_point: overallGradePoint,
+      latest_exam_grade_point: gpExams[0]?.averageGradePoint ?? null,
+      attendance_percentage: attendancePct,
+      message: "At least two published exams with grade points and recorded attendance are needed to assess performance trends."
+    };
   } else {
-    const gpExams=exams.filter(x=>x.averageGradePoint!==null);
-    const decline=gpExams[1].averageGradePoint-gpExams[0].averageGradePoint;
-    const high=overallGradePoint<2 || attendancePct<60 || decline>=1.5;
-    const medium=!high && (overallGradePoint<3 || attendancePct<75 || decline>=0.75);
-    performanceRisk={status:high?"high":medium?"medium":"low",overall_grade_point:overallGradePoint,latest_exam_grade_point:gpExams[0].averageGradePoint,previous_exam_grade_point:gpExams[1].averageGradePoint,attendance_percentage:attendancePct,message:high?"Available grade-point or attendance indicators suggest this student may need prompt support.":medium?"Some indicators show a possible risk. Monitor progress and provide support.":"Current published grade points and attendance do not show a strong risk signal."};
+    const decline = gpExams[1].averageGradePoint - gpExams[0].averageGradePoint;
+    const riskFactors = [];
+    if (overallGradePoint < 2) riskFactors.push("Overall grade point is below 2.00");
+    if (attendancePct < 50) riskFactors.push("Attendance is critically low (below 50%)");
+    if (decline >= 1.5) riskFactors.push("Grade point has declined by at least 1.50 since the previous exam");
+    if (attendancePct >= 50 && attendancePct < 75) riskFactors.push("Attendance is below the 75% monitoring target");
+    if (overallGradePoint >= 3 && decline < 0.75) {
+      // Strong academic performance is explicitly reflected in the explanation;
+      // attendance can still create a monitoring concern independently.
+    }
+    const high = overallGradePoint < 2 || attendancePct < 50 || decline >= 1.5;
+    const medium = !high && (overallGradePoint < 3 || attendancePct < 75 || decline >= 0.75);
+    const status = high ? "high" : medium ? "medium" : "low";
+    performanceRisk = {
+      status,
+      overall_grade_point: overallGradePoint,
+      latest_exam_grade_point: gpExams[0].averageGradePoint,
+      previous_exam_grade_point: gpExams[1].averageGradePoint,
+      attendance_percentage: attendancePct,
+      risk_factors: riskFactors,
+      message: riskFactors.length
+        ? "Academic performance is currently " + (overallGradePoint >= 3 ? "strong (overall grade point " + overallGradePoint.toFixed(2) + ")" : "below the expected level") + ", but " + riskFactors.join("; ").toLowerCase() + "."
+        : "Published grade points and attendance are within the configured monitoring thresholds."
+    };
   }
 
   let attendanceAnomaly;
   if(total<10) attendanceAnomaly={status:"insufficient_data",message:"At least 10 attendance records are needed to check attendance patterns."};
   else {
     const recent=attendanceRows.slice(0,Math.min(5,total)), earlier=attendanceRows.slice(recent.length);
-    const rate=xs=>xs.length?xs.filter(x=>["present","late"].includes(x.status)).length/xs.length*100:null;
+    const rate = xs => xs.length ? xs.filter(x => ["present", "late"].includes(normalizedStatus(x.status))).length / xs.length * 100 : null;
     const recentRate=rate(recent), earlierRate=rate(earlier);
-    const consecutive=attendanceRows.slice(0,3).length===3&&attendanceRows.slice(0,3).every(x=>x.status==="absent");
+    const consecutive = attendanceRows.slice(0, 3).length === 3 && attendanceRows.slice(0, 3).every(x => normalizedStatus(x.status) === "absent");
     const drop=earlier.length>=5&&earlierRate!==null&&earlierRate-recentRate>=30;
     attendanceAnomaly={status:consecutive||drop?"anomaly":"normal",recent_attendance:Number(recentRate.toFixed(1)),previous_attendance:earlierRate===null?null:Number(earlierRate.toFixed(1)),message:consecutive?"Three most recent recorded school days are marked absent.":drop?"Recent attendance is at least 30 percentage points below the earlier recorded pattern.":"No unusual attendance drop was found in available records."};
   }
 
-  const subjectMap=new Map();
-  for(const row of resultRows){if(!subjectMap.has(row.subject_name))subjectMap.set(row.subject_name,[]);subjectMap.get(row.subject_name).push(Number(row.marks));}
-  const subjects=[...subjectMap.entries()].map(([subject_name,marks])=>({subject_name,average_marks:Number((marks.reduce((a,b)=>a+b,0)/marks.length).toFixed(2))})).sort((a,b)=>b.average_marks-a.average_marks);
-  const enough=resultRows.length>0&&attendancePct!==null;
-  const progressReport={
-    status:enough?"available":"insufficient_data",
-    average_marks:overallMarks,
-    average_grade_point:overallGradePoint,
-    attendance_percentage:attendancePct,
-    subject_averages:subjects,
-    summary:!enough?"There are not enough published result and attendance records to generate a complete progress summary.":`Average recorded marks are ${overallMarks} (not converted to a percentage because maximum marks are not stored). Recorded attendance is ${attendancePct}%.`,
-    recommendation:!enough?"Add published exam results and attendance records to generate this report.":(overallGradePoint!==null&&overallGradePoint<3||attendancePct<75)?"Arrange teacher follow-up and monitor attendance and subject-wise progress.":"Maintain the current study routine and continue monitoring progress."
+  const subjectMap = new Map();
+  const percentageRows = [];
+  for (const row of resultRows) {
+    if (!subjectMap.has(row.subject_name)) subjectMap.set(row.subject_name, { marks: [], percentages: [] });
+    const subject = subjectMap.get(row.subject_name);
+    const marks = Number(row.marks);
+    subject.marks.push(marks);
+    const maximum = Number(row.max_marks);
+    if (row.max_marks !== null && row.max_marks !== undefined && Number.isFinite(maximum) && maximum > 0 && Number.isFinite(marks) && marks >= 0 && marks <= maximum) {
+      const percentage = Number((marks / maximum * 100).toFixed(2));
+      subject.percentages.push(percentage);
+      percentageRows.push(percentage);
+    }
+  }
+  const subjects = [...subjectMap.entries()].map(([subject_name, values]) => ({
+    subject_name,
+    average_marks: Number((values.marks.reduce((a, b) => a + b, 0) / values.marks.length).toFixed(2)),
+    average_percentage: values.percentages.length
+      ? Number((values.percentages.reduce((a, b) => a + b, 0) / values.percentages.length).toFixed(2))
+      : null
+  })).sort((a, b) => (a.average_percentage ?? a.average_marks) - (b.average_percentage ?? b.average_marks));
+  const enough = resultRows.length > 0 && attendancePct !== null;
+  const averagePercentage = percentageRows.length
+    ? Number((percentageRows.reduce((a, b) => a + b, 0) / percentageRows.length).toFixed(2))
+    : null;
+  const lowSubjects = subjects.filter(item => item.average_percentage !== null && item.average_percentage < 50);
+  const recommendations = [];
+  if (attendancePct !== null && attendancePct < 75) recommendations.push("Contact the guardian and arrange teacher follow-up to improve attendance");
+  if (overallGradePoint !== null && overallGradePoint < 3) recommendations.push("Provide academic support and review the student's weaker subjects");
+  if (lowSubjects.length) recommendations.push("Arrange extra support in " + lowSubjects.map(item => item.subject_name).join(", "));
+  if (!recommendations.length && enough) recommendations.push("Maintain the current study routine and continue monitoring attendance and subject-wise progress");
+  const progressReport = {
+    status: enough ? "available" : "insufficient_data",
+    average_marks: overallMarks,
+    average_percentage: averagePercentage,
+    percentage_coverage: { available_records: percentageRows.length, total_result_records: resultRows.length },
+    average_grade_point: overallGradePoint,
+    attendance_percentage: attendancePct,
+    subject_averages: subjects,
+    summary: !enough
+      ? "There are not enough published result and attendance records to generate a complete progress summary."
+      : averagePercentage === null
+        ? "Average recorded marks are " + overallMarks + ". Percentage cannot be calculated because maximum marks are not configured for these results. Recorded attendance is " + attendancePct + "%."
+        : percentageRows.length === resultRows.length
+          ? "Average recorded marks are " + overallMarks + " (" + averagePercentage + "% of the configured maximum marks). Recorded attendance is " + attendancePct + "%."
+          : "Average recorded marks are " + overallMarks + ". The calculated percentage is " + averagePercentage + "% for " + percentageRows.length + " of " + resultRows.length + " result records; maximum marks are missing for the remaining records. Recorded attendance is " + attendancePct + "%.",
+    recommendation: !enough
+      ? "Add published exam results and attendance records to generate this report."
+      : recommendations.join(". ") + "."
   };
-  return {attendance:{total_records:total,attendance_percentage:attendancePct},performanceRisk,attendanceAnomaly,progressReport};
+  return {
+    attendance: { total_records: total, present_records: present, absent_records: absent, late_records: late, attendance_percentage: attendancePct },
+    performanceRisk,
+    attendanceAnomaly,
+    progressReport
+  };
 }
 
 async function getInsights(req,res){
