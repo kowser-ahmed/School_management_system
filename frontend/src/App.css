@@ -1608,3 +1608,113 @@ button {
   .admin-bottom-strip { align-items: flex-start; padding: 12px; }
   .admin-role-chip { display: none; }
 }
+
+
+/* ================= ADMIN DASHBOARD LIVE ANALYTICS ================= */
+
+.admin-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  margin-top: 17px;
+}
+
+.admin-analytics-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 23px;
+}
+
+.admin-analytics-fill {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  transition: width .35s ease;
+}
+
+.admin-analytics-fill.pending { background: #e9ad54; }
+.admin-analytics-fill.approved { background: #35ad83; }
+.admin-analytics-fill.rejected { background: #dc7777; }
+.admin-analytics-fill.enrolled { background: #648fd1; }
+.admin-analytics-fill.collection { background: linear-gradient(90deg, #2c9d7a, #70c6a7); }
+
+.admin-fee-summary-panel {
+  grid-column: 1 / -1;
+}
+
+.admin-fee-total {
+  margin-top: 23px;
+  color: #21344d;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -.6px;
+}
+
+.admin-fee-total small {
+  color: #8391a3;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.admin-fee-progress {
+  display: flex;
+  height: 13px;
+  overflow: hidden;
+  margin-top: 17px;
+  border-radius: 20px;
+  background: #eff2f6;
+}
+
+.admin-fee-paid { background: #35ad83; }
+.admin-fee-outstanding { background: #e9ad54; }
+
+.admin-fee-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 13px;
+  color: #65748a;
+  font-size: 10px;
+}
+
+.admin-fee-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.admin-fee-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-fee-legend i.paid { background: #35ad83; }
+.admin-fee-legend i.outstanding { background: #e9ad54; }
+
+.admin-refresh-button {
+  border: 1px solid #dce6f1;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: #426b98;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-refresh-button:hover:not(:disabled) { background: #f2f7fc; }
+.admin-refresh-button:disabled { cursor: wait; opacity: .65; }
+
+@media (max-width: 800px) {
+  .admin-analytics-grid { grid-template-columns: 1fr; }
+  .admin-fee-summary-panel { grid-column: auto; }
+}
+
+@media (max-width: 600px) {
+  .admin-refresh-button { padding: 7px 9px; font-size: 9px; }
+}
