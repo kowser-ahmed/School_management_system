@@ -1009,7 +1009,7 @@ function App() {
 
         ) : activeMenu === 'Student Result' ? (
 
-          <StudentResult />
+          <StudentResult userRole={userRole} />
 
         ) : activeMenu === 'Attendance' ? (
 
