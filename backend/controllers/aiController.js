@@ -120,7 +120,12 @@ async function getMetrics(studentId) {
   }
 
   let attendanceAnomaly;
-  if(total<10) attendanceAnomaly={status:"insufficient_data",message:"At least 10 attendance records are needed to check attendance patterns."};
+  if (total < 10) attendanceAnomaly = {
+    status: "insufficient_data",
+    total_records: total,
+    records_needed: 10 - total,
+    message: "Only " + total + " attendance record(s) are available. Add " + (10 - total) + " more record(s) to check attendance patterns."
+  };
   else {
     const recent=attendanceRows.slice(0,Math.min(5,total)), earlier=attendanceRows.slice(recent.length);
     const rate = xs => xs.length ? xs.filter(x => ["present", "late"].includes(normalizedStatus(x.status))).length / xs.length * 100 : null;
