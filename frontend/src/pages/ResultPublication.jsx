@@ -53,6 +53,18 @@ function ResultPublication() {
     }
   }
 
+  const handleDeleteResults = async (examId, classId, examName, className) => {
+    if (!window.confirm(`Delete all recorded results for ${examName} — ${className}? This cannot be undone.`)) return
+    try {
+      setMessage('')
+      await API.delete(`/results/exam/${examId}/class`, { data: { class_id: classId } })
+      setMessage('Class results deleted successfully.')
+      await fetchExams()
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to delete class results.')
+    }
+  }
+
   if (loading) {
     return <p>Loading exams...</p>
   }
@@ -113,6 +125,13 @@ function ResultPublication() {
                       Publish
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteResults(exam.exam_id, exam.class_id, exam.exam_name, exam.class_name || `Class ${exam.class_id}`)}
+                    style={{ marginLeft: 8 }}
+                  >
+                    Delete Results
+                  </button>
                 </td>
               </tr>
             ))}
