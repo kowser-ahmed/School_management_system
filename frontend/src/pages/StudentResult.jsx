@@ -67,7 +67,7 @@ function StudentResult({ userRole = 'student' }) {
   const handleStudentSearch = event => {
     event.preventDefault()
     const value = searchInput.trim()
-    if (!/^\\d+$/.test(value)) {
+    if (!/^\d+$/.test(value)) {
       setMessage('Enter a valid Student ID.')
       setResults([])
       return
