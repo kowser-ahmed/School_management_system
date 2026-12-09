@@ -195,7 +195,71 @@ const roleMenuGroups = {
 // ================= APP =================
 
 
-function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus }) {
+function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus, refreshToken, onRefresh }) {
+  const [analytics, setAnalytics] = useState({ admissions: [], payments: [], fees: [] })
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const fetchAnalytics = async () => {
+      setLoadingAnalytics(true)
+      const requests = await Promise.allSettled([
+        API.get('/admissions'),
+        API.get('/accounts/payments'),
+        API.get('/accounts/student-fees')
+      ])
+
+      if (!isMounted) return
+
+      const getRows = (result) => (
+        result.status === 'fulfilled' && Array.isArray(result.value?.data?.data)
+          ? result.value.data.data
+          : []
+      )
+
+      setAnalytics({
+        admissions: getRows(requests[0]),
+        payments: getRows(requests[1]),
+        fees: getRows(requests[2])
+      })
+      setLoadingAnalytics(false)
+    }
+
+    fetchAnalytics()
+    return () => { isMounted = false }
+  }, [refreshToken])
+
+  const admissionStatuses = ['pending', 'approved', 'rejected', 'enrolled'].map((status) => ({
+    label: status.charAt(0).toUpperCase() + status.slice(1),
+    value: analytics.admissions.filter((item) => String(item.status || '').toLowerCase() === status).length
+  }))
+  const maxAdmissionCount = Math.max(...admissionStatuses.map((item) => item.value), 1)
+
+  const paymentMonths = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date()
+    date.setDate(1)
+    date.setMonth(date.getMonth() - (5 - index))
+    return {
+      key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+      label: date.toLocaleDateString('en', { month: 'short' }),
+      value: 0
+    }
+  })
+
+  analytics.payments.forEach((payment) => {
+    const date = new Date(payment.payment_date)
+    if (Number.isNaN(date.getTime())) return
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    const month = paymentMonths.find((item) => item.key === key)
+    if (month) month.value += Number(payment.amount) || 0
+  })
+  const maxPaymentAmount = Math.max(...paymentMonths.map((item) => item.value), 1)
+  const totalPaid = analytics.fees.reduce((sum, fee) => sum + (Number(fee.paid_amount) || 0), 0)
+  const totalDue = analytics.fees.reduce((sum, fee) => sum + (Number(fee.due_amount) || 0), 0)
+  const totalOutstanding = analytics.fees.reduce((sum, fee) => sum + Math.max(Number(fee.outstanding) || ((Number(fee.due_amount) || 0) - (Number(fee.paid_amount) || 0)), 0), 0)
+  const feeBase = totalPaid + totalOutstanding
+
   const maxValue = Math.max(
     ...stats.map((item) => Number(item.value) || 0),
     1
@@ -236,7 +300,9 @@ function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus }) {
             <h2>School overview</h2>
             <p>Current records from your school management system</p>
           </div>
-          <span className="admin-data-label"><i /> Connected data</span>
+          <button type="button" className="admin-refresh-button" onClick={onRefresh} disabled={loadingStats || loadingAnalytics}>
+            {loadingStats || loadingAnalytics ? 'Refreshing…' : '↻ Refresh data'}
+          </button>
         </div>
 
         <div className="admin-kpi-grid">
@@ -316,6 +382,86 @@ function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus }) {
         </article>
       </section>
 
+      <section className="admin-analytics-grid">
+        <article className="admin-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Admission application status</h3>
+              <p>Current applications by status · live records</p>
+            </div>
+            <span className="admin-chart-mark">▤</span>
+          </div>
+          {loadingAnalytics ? (
+            <div className="admin-chart-empty">Loading admission data…</div>
+          ) : analytics.admissions.length ? (
+            <div className="admin-analytics-bars">
+              {admissionStatuses.map((item) => (
+                <div className="admin-analytics-row" key={item.label}>
+                  <div className="admin-bar-label"><span>{item.label}</span><strong>{item.value}</strong></div>
+                  <div className="admin-bar-track"><span className={`admin-analytics-fill ${item.label.toLowerCase()}`} style={{ width: `${(item.value / maxAdmissionCount) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="admin-chart-empty">No admission applications available yet.</div>
+          )}
+        </article>
+
+        <article className="admin-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Monthly fee collection</h3>
+              <p>Payments received in the last six months</p>
+            </div>
+            <span className="admin-chart-mark">৳</span>
+          </div>
+          {loadingAnalytics ? (
+            <div className="admin-chart-empty">Loading payment data…</div>
+          ) : analytics.payments.length ? (
+            <div className="admin-analytics-bars">
+              {paymentMonths.map((item) => (
+                <div className="admin-analytics-row" key={item.key}>
+                  <div className="admin-bar-label">
+                    <span>{item.label}</span>
+                    <strong>৳{item.value.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</strong>
+                  </div>
+                  <div className="admin-bar-track"><span className="admin-analytics-fill collection" style={{ width: `${(item.value / maxPaymentAmount) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="admin-chart-empty">No payment records available yet.</div>
+          )}
+        </article>
+
+        <article className="admin-panel admin-fee-summary-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Fee collection summary</h3>
+              <p>Paid and outstanding amounts from assigned student fees</p>
+            </div>
+            <span className="admin-chart-mark">৳</span>
+          </div>
+          {loadingAnalytics ? (
+            <div className="admin-chart-empty">Loading fee summary…</div>
+          ) : analytics.fees.length ? (
+            <>
+              <div className="admin-fee-total">৳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}<small> collected</small></div>
+              <div className="admin-fee-progress">
+                <span className="admin-fee-paid" style={{ width: `${feeBase ? (totalPaid / feeBase) * 100 : 0}%` }} />
+                <span className="admin-fee-outstanding" style={{ width: `${feeBase ? (totalOutstanding / feeBase) * 100 : 0}%` }} />
+              </div>
+              <div className="admin-fee-legend">
+                <span><i className="paid" /> Paid: ৳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
+                <span><i className="outstanding" /> Outstanding: ৳{totalOutstanding.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
+              </div>
+            </>
+          ) : (
+            <div className="admin-chart-empty">No assigned student fee records available yet.</div>
+          )}
+        </article>
+      </section>
+
       <section className="admin-bottom-strip">
         <div className="admin-bottom-icon">✓</div>
         <div>
@@ -340,6 +486,7 @@ function App() {
 
   const [stats, setStats] = useState([])
   const [loadingStats, setLoadingStats] = useState(false)
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0)
 
   // ================= USER ROLE =================
 
@@ -477,7 +624,7 @@ function App() {
     return () => {
       isMounted = false
     }
-  }, [activeMenu, authLoading, user, canViewAcademicStats])
+  }, [activeMenu, authLoading, user, canViewAcademicStats, dashboardRefreshKey])
 
   // ================= LOADING =================
 
@@ -654,6 +801,8 @@ function App() {
               loadingStats={loadingStats}
               openPage={openPage}
               allowedMenus={allowedMenus}
+              refreshToken={dashboardRefreshKey}
+              onRefresh={() => setDashboardRefreshKey((value) => value + 1)}
             />
 
           ) : userRole === 'staff' ? (
