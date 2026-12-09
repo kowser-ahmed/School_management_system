@@ -35,7 +35,7 @@ const updateExam = async (req,res) => {
 };
 const deleteExam = async (req,res) => {
     const id=Number(req.params.id); if(!validId(id))return res.status(400).json({success:false,message:"Invalid exam ID."});
-    try{const n=await Exam.deleteExam(id);if(!n)return res.status(404).json({success:false,message:"Exam not found."});res.json({success:true,message:"Exam deleted successfully."});}
+    try{const n=await Exam.deleteExam(id);if(!n)return res.status(404).json({success:false,message:"Exam not found."});res.json({success:true,message:"Exam archived successfully. Linked schedules, marks, settings and results have been preserved."});}
     catch(error){console.error(error);res.status(409).json({success:false,message:"Cannot delete an examination linked to schedules or results."});}
 };
 const publication = status => async (req,res) => {
