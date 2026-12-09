@@ -73,7 +73,7 @@ const roleMenuGroups = {
       title: 'MANAGEMENT',
       items: [
         { name: 'User Management', icon: '♙' },
-        { name: 'Fees & Accounts', icon: '৳' },
+        { name: 'Fees & Accounts', icon: '💳' },
         { name: 'Leave Management', icon: '📝' },
         { name: 'General Accounts', icon: '💰' },
         { name: 'Online Admission', icon: '📝' },
@@ -135,7 +135,7 @@ const roleMenuGroups = {
       title: 'MAIN MENU',
       items: [
         { name: 'Dashboard', icon: '▦' },
-        { name: 'Fees & Accounts', icon: '৳' },
+        { name: 'Fees & Accounts', icon: '💳' },
         { name: 'Notices', icon: '📢' },
         { name: 'Holidays', icon: '📅' },
         { name: 'General Accounts', icon: '💰' }
@@ -178,7 +178,7 @@ const roleMenuGroups = {
         { name: 'Attendance', icon: '✓' },
         { name: 'Class Routine', icon: '📅' },
         { name: 'Results', icon: '▥' },
-        { name: 'Fees & Accounts', icon: '৳' },
+        { name: 'Fees & Accounts', icon: '💳' },
         { name: 'Notices', icon: '📢' },
         { name: 'Holidays', icon: '📅' }
       ]
@@ -269,7 +269,7 @@ function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus, ref
     { name: 'Teachers', icon: '♙', color: 'green', description: 'Manage teaching staff' },
     { name: 'Attendance', icon: '✓', color: 'orange', description: 'View attendance' },
     { name: 'Examinations', icon: '▤', color: 'purple', description: 'Manage examinations' },
-    { name: 'Fees & Accounts', icon: '৳', color: 'green', description: 'Review fee records' },
+    { name: 'Fees & Accounts', icon: '💳', color: 'green', description: 'Review fee records' },
     { name: 'AI Insights', icon: '✦', color: 'purple', description: 'View school insights' }
   ].filter((item) => allowedMenus.includes(item.name))
 
@@ -412,7 +412,7 @@ function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus, ref
               <h3>Monthly fee collection</h3>
               <p>Payments received in the last six months</p>
             </div>
-            <span className="admin-chart-mark">৳</span>
+            <span className="admin-chart-mark">💳</span>
           </div>
           {loadingAnalytics ? (
             <div className="admin-chart-empty">Loading payment data…</div>
@@ -422,7 +422,7 @@ function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus, ref
                 <div className="admin-analytics-row" key={item.key}>
                   <div className="admin-bar-label">
                     <span>{item.label}</span>
-                    <strong>৳{item.value.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</strong>
+                    <strong>💳{item.value.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</strong>
                   </div>
                   <div className="admin-bar-track"><span className="admin-analytics-fill collection" style={{ width: `${(item.value / maxPaymentAmount) * 100}%` }} /></div>
                 </div>
@@ -439,20 +439,20 @@ function AdminDashboard({ user, stats, loadingStats, openPage, allowedMenus, ref
               <h3>Fee collection summary</h3>
               <p>Paid and outstanding amounts from assigned student fees</p>
             </div>
-            <span className="admin-chart-mark">৳</span>
+            <span className="admin-chart-mark">💳</span>
           </div>
           {loadingAnalytics ? (
             <div className="admin-chart-empty">Loading fee summary…</div>
           ) : analytics.fees.length ? (
             <>
-              <div className="admin-fee-total">৳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}<small> collected</small></div>
+              <div className="admin-fee-total">💳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}<small> collected</small></div>
               <div className="admin-fee-progress">
                 <span className="admin-fee-paid" style={{ width: `${feeBase ? (totalPaid / feeBase) * 100 : 0}%` }} />
                 <span className="admin-fee-outstanding" style={{ width: `${feeBase ? (totalOutstanding / feeBase) * 100 : 0}%` }} />
               </div>
               <div className="admin-fee-legend">
-                <span><i className="paid" /> Paid: ৳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
-                <span><i className="outstanding" /> Outstanding: ৳{totalOutstanding.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
+                <span><i className="paid" /> Paid: 💳{totalPaid.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
+                <span><i className="outstanding" /> Outstanding: 💳{totalOutstanding.toLocaleString('en-BD', { maximumFractionDigits: 0 })}</span>
               </div>
             </>
           ) : (
@@ -1064,7 +1064,7 @@ function App() {
                         className="quick-action"
                         onClick={() => openPage('Fees & Accounts')}
                       >
-                        <span className="quick-action-icon orange">৳</span>
+                        <span className="quick-action-icon orange">💳</span>
                         <span>
                           <strong>Fees & Accounts</strong>
                           <small>Manage accounts</small>
@@ -1078,7 +1078,7 @@ function App() {
                         className="quick-action"
                         onClick={() => openPage('Fees & Accounts')}
                       >
-                        <span className="quick-action-icon orange">৳</span>
+                        <span className="quick-action-icon orange">💳</span>
                         <span>
                           <strong>Fees & Accounts</strong>
                           <small>View your fees and payments</small>
