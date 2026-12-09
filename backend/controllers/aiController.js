@@ -97,14 +97,14 @@ async function getMetrics(studentId) {
     const decline = gpExams[1].averageGradePoint - gpExams[0].averageGradePoint;
     const riskFactors = [];
     if (overallGradePoint < 2) riskFactors.push("Overall grade point is below 2.00");
-    if (attendancePct < 50) riskFactors.push("Attendance is critically low (below 50%)");
+    if (attendancePct < 60) riskFactors.push("Attendance is below the 60% high-risk threshold");
     if (decline >= 1.5) riskFactors.push("Grade point has declined by at least 1.50 since the previous exam");
-    if (attendancePct >= 50 && attendancePct < 75) riskFactors.push("Attendance is below the 75% monitoring target");
+    if (attendancePct >= 60 && attendancePct < 75) riskFactors.push("Attendance is below the 75% monitoring target");
     if (overallGradePoint >= 3 && decline < 0.75) {
       // Strong academic performance is explicitly reflected in the explanation;
       // attendance can still create a monitoring concern independently.
     }
-    const high = overallGradePoint < 2 || attendancePct < 50 || decline >= 1.5;
+    const high = overallGradePoint < 2 || attendancePct < 60 || decline >= 1.5;
     const medium = !high && (overallGradePoint < 3 || attendancePct < 75 || decline >= 0.75);
     const status = high ? "high" : medium ? "medium" : "low";
     performanceRisk = {
